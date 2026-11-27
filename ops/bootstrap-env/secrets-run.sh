@@ -50,19 +50,12 @@ EOF
     exit 0
 fi
 
-# ─── Detect running postgres (dev only) ──────────────────────────────────────
-# Check by compose project label rather than image name to avoid false positives
-# from unrelated postgres containers.
-POSTGRES_RUNNING=false
-if [[ "$MODE" == "dev" ]]; then
-    PROJECT_NAME=$(get_env COMPOSE_PROJECT_NAME)
-    PROJECT_NAME="${PROJECT_NAME:-jobboard}"
-    if docker ps \
-        --filter "label=com.docker.compose.project=${PROJECT_NAME}" \
-        --filter "label=com.docker.compose.service=postgres" \
-        --format '{{.Names}}' 2>/dev/null | grep -q .; then
-        POSTGRES_RUNNING=true
-    fi
+# ─── Detect existing postgres data (dev only) ────────────────────────────────
+# A stopped container or a retained volume still owns DB_PASSWORD. Rotating the
+# env value then makes the next start fail authentication.
+POSTGRES_DATA_EXISTS=false
+if [[ "$MODE" == "dev" ]] && postgres_data_exists; then
+    POSTGRES_DATA_EXISTS=true
 fi
 
 echo ""
@@ -117,8 +110,8 @@ while IFS= read -r line; do
     if [[ "$MODE" == "production" ]] && is_secret_var "$var"; then
         generate_for_var "$var"
     elif is_weak "$val" "$var"; then
-        if [[ "$var" == "DB_PASSWORD" && "$POSTGRES_RUNNING" == "true" ]]; then
-            echo "  ⚠ DB_PASSWORD is weak but project postgres is running — skipping (fix manually)"
+        if [[ "$var" == "DB_PASSWORD" && "$POSTGRES_DATA_EXISTS" == "true" ]]; then
+            continue
         else
             generate_for_var "$var"
         fi
@@ -128,6 +121,8 @@ done < .env.example
 if is_weak "$(get_env APP_KEY)" "APP_KEY"; then
     generate_for_var APP_KEY
 fi
+
+ensure_dev_db_password
 
 # ── 3. Monitoring credentials ──────────────────────────────────────────────────
 echo ""

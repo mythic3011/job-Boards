@@ -186,3 +186,75 @@ generate_for_var() {
     esac
     [[ -n "$new" ]] && set_env "$var" "$new" || true
 }
+
+# Compose's own project name: COMPOSE_PROJECT_NAME, otherwise the directory name.
+compose_project_name() {
+    local name
+    name=$(get_env COMPOSE_PROJECT_NAME)
+    if [[ -z "$name" ]]; then
+        name=$(basename "$PWD")
+    fi
+    printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]/-/g'
+}
+
+# True when this project's postgres data already exists, including a stopped
+# container or a volume left behind by `docker compose down`.
+postgres_data_exists() {
+    local project volume names
+    project=$(compose_project_name)
+    volume="${project}_sail-postgres"
+    if docker volume inspect "$volume" >/dev/null 2>&1; then
+        return 0
+    fi
+    names=$(docker ps -a \
+        --filter "label=com.docker.compose.project=${project}" \
+        --filter "label=com.docker.compose.service=postgres" \
+        --format '{{.Names}}' 2>/dev/null || true)
+    [[ -n "$names" ]]
+}
+
+ensure_dev_db_password() {
+    local db_pass
+    [[ "${MODE:-}" == "dev" ]] || return 0
+    db_pass=$(get_env DB_PASSWORD)
+    if postgres_data_exists; then
+        if [[ -z "$db_pass" ]]; then
+            echo "  ✘ DB_PASSWORD is empty, but postgres data already exists" >&2
+            return 1
+        fi
+        if is_weak "$db_pass" "DB_PASSWORD"; then
+            echo "  ⚠ DB_PASSWORD is weak, but postgres data already exists — leaving the current password unchanged"
+        fi
+        verify_postgres_password_if_running || return
+        return
+    fi
+    if is_weak "$db_pass" "DB_PASSWORD"; then
+        generate_for_var DB_PASSWORD
+    fi
+}
+
+verify_postgres_password_if_running() {
+    local project line id status db_user db_name db_pass
+    project=$(compose_project_name)
+    line=$(docker ps -a \
+        --filter "label=com.docker.compose.project=${project}" \
+        --filter "label=com.docker.compose.service=postgres" \
+        --format '{{.ID}} {{.Status}}' 2>/dev/null | head -n 1 || true)
+    [[ -z "$line" ]] && return 0
+    id=${line%% *}
+    status=${line#* }
+    case "$status" in
+        Up*) ;;
+        *) return 0 ;;
+    esac
+    db_pass=$(get_env DB_PASSWORD)
+    db_user=$(get_env DB_USERNAME)
+    db_name=$(get_env DB_DATABASE)
+    db_user=${db_user:-jobs_user}
+    db_name=${db_name:-jobs_boards}
+    if ! docker exec -e PGPASSWORD="$db_pass" "$id" \
+        psql -U "$db_user" -d "$db_name" -c 'SELECT 1' >/dev/null 2>&1; then
+        echo "  ✘ DB_PASSWORD does not match the existing postgres data" >&2
+        return 1
+    fi
+}

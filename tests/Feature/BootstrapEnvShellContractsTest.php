@@ -262,6 +262,9 @@ ENV);
         $this->writeExecutable($fakeBin.'/docker', <<<'BASH'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ "${1:-}" == "volume" ]]; then
+  exit 1
+fi
 if [[ "${1:-}" == "compose" && "${2:-}" == "-f" && "${4:-}" == "ps" && "${5:-}" == "-q" ]]; then
   if [[ "${6:-}" == "nginx" ]]; then
     echo "nginx-container"
@@ -336,6 +339,9 @@ ENV);
         $this->writeExecutable($fakeBin.'/docker', <<<'BASH'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ "${1:-}" == "volume" ]]; then
+  exit 1
+fi
 if [[ "${1:-}" == "compose" && "${2:-}" == "-f" && "${4:-}" == "ps" && "${5:-}" == "-q" ]]; then
   if [[ "${6:-}" == "nginx" ]]; then
     echo "nginx-container"
@@ -410,6 +416,9 @@ ENV);
         $this->writeExecutable($fakeBin.'/docker', <<<'BASH'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ "${1:-}" == "volume" ]]; then
+  exit 1
+fi
 if [[ "${1:-}" == "compose" && "${2:-}" == "-f" && "${4:-}" == "ps" && "${5:-}" == "-q" ]]; then
   if [[ "${6:-}" == "nginx" ]]; then
     echo "nginx-container"
@@ -478,7 +487,14 @@ MONITORING_ADMIN_USERNAME=admin
 MONITORING_PASSWORD=already-set-monitoring-password
 ENV);
 
-        $this->writeExecutable($fakeBin.'/docker', "#!/usr/bin/env bash\nset -euo pipefail\nexit 0\n");
+        $this->writeExecutable($fakeBin.'/docker', <<<'BASH'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == "volume" ]]; then
+  exit 1
+fi
+exit 0
+BASH);
         $this->writeExecutable($fakeBin.'/ss', <<<'BASH'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -507,6 +523,70 @@ BASH);
         $this->assertStringContainsString('Port conflicts detected in non-interactive mode', $output);
         $this->assertStringContainsString('⚠ 1 issue(s) remaining — review manually', $output);
         $this->assertStringNotContainsString('APP_PORT: 80 →', $output);
+    }
+
+    public function test_dev_db_password_stays_when_postgres_volume_exists(): void
+    {
+        $tempRoot = $this->makeTempDir();
+        $password = 'jobs_local_password';
+        $process = $this->runEnsureDevDbPassword($tempRoot, [
+            'FAKE_VOLUME_EXISTS' => '1',
+            'FAKE_VOLUME_NAME' => 'fixture_sail-postgres',
+        ], "COMPOSE_PROJECT_NAME=fixture\nDB_PASSWORD={$password}\n");
+
+        $this->assertSame(0, $process->getExitCode(), $process->getOutput().$process->getErrorOutput());
+        $this->assertStringContainsString('postgres data already exists', $process->getOutput());
+        $this->assertSame($password, $this->envValue($tempRoot, 'DB_PASSWORD'));
+        $this->assertSame("volume\nps\n", $this->fakeDockerLog($tempRoot));
+    }
+
+    public function test_dev_db_password_mismatch_on_running_postgres_fails_without_rotation(): void
+    {
+        $tempRoot = $this->makeTempDir();
+        $password = 'jobs_local_password';
+        $process = $this->runEnsureDevDbPassword($tempRoot, [
+            'FAKE_VOLUME_EXISTS' => '0',
+            'FAKE_CONTAINER_NAME' => 'fixture-postgres-1',
+            'FAKE_PS_STATUS_LINE' => 'abc123 Up',
+            'FAKE_EXEC_CODE' => '1',
+        ], "COMPOSE_PROJECT_NAME=fixture\nDB_PASSWORD={$password}\n");
+
+        $output = $process->getOutput().$process->getErrorOutput();
+        $this->assertSame(1, $process->getExitCode(), $output);
+        $this->assertStringContainsString('does not match the existing postgres data', $output);
+        $this->assertSame($password, $this->envValue($tempRoot, 'DB_PASSWORD'));
+        $this->assertStringContainsString('exec', $this->fakeDockerLog($tempRoot));
+    }
+
+    public function test_dev_db_password_is_replaced_only_when_postgres_data_is_absent(): void
+    {
+        $tempRoot = $this->makeTempDir();
+        $password = 'jobs_local_password';
+        $process = $this->runEnsureDevDbPassword($tempRoot, [
+            'FAKE_VOLUME_EXISTS' => '0',
+        ], "COMPOSE_PROJECT_NAME=fixture\nDB_PASSWORD={$password}\n");
+
+        $this->assertSame(0, $process->getExitCode(), $process->getOutput().$process->getErrorOutput());
+        $updated = $this->envValue($tempRoot, 'DB_PASSWORD');
+        $this->assertNotSame($password, $updated);
+        $this->assertGreaterThanOrEqual(24, strlen($updated));
+        $this->assertStringContainsString('DB_PASSWORD updated', $process->getOutput());
+    }
+
+    public function test_stopped_postgres_keeps_dev_password_without_querying_it(): void
+    {
+        $tempRoot = $this->makeTempDir();
+        $password = 'jobs_local_password';
+        $process = $this->runEnsureDevDbPassword($tempRoot, [
+            'FAKE_VOLUME_EXISTS' => '0',
+            'FAKE_CONTAINER_NAME' => 'fixture-postgres-1',
+            'FAKE_PS_STATUS_LINE' => 'abc123 Exited (0) 4 seconds ago',
+            'FAKE_EXEC_CODE' => '1',
+        ], "COMPOSE_PROJECT_NAME=fixture\nDB_PASSWORD={$password}\n");
+
+        $this->assertSame(0, $process->getExitCode(), $process->getOutput().$process->getErrorOutput());
+        $this->assertSame($password, $this->envValue($tempRoot, 'DB_PASSWORD'));
+        $this->assertStringNotContainsString('exec', $this->fakeDockerLog($tempRoot));
     }
 
     private function extractSetEnvFunction(): string
@@ -558,4 +638,97 @@ BASH);
         file_put_contents($path, $contents);
         chmod($path, 0755);
     }
+    private function runEnsureDevDbPassword(string $tempRoot, array $fakeEnv, string $envFile): Process
+    {
+        file_put_contents($tempRoot.'/.env', $envFile);
+        copy($this->repoRoot.'/ops/bootstrap-env/secrets.sh', $tempRoot.'/secrets.sh');
+        $helperPath = $tempRoot.'/exercise-db-password.sh';
+        $this->writeExecutable($helperPath, <<<'BASH'
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$1"
+# shellcheck disable=SC1091
+source ./secrets.sh
+MODE=dev
+ensure_dev_db_password
+BASH);
+        $this->writeExecutable($tempRoot.'/fake-bin/docker', <<<'BASH'
+#!/usr/bin/env bash
+set -euo pipefail
+log="${FAKE_DOCKER_LOG:-/tmp/fake-docker.log}"
+printf '%s\n' "$1" >> "$log"
+cmd="${1:-}"
+shift || true
+case "$cmd" in
+  volume)
+    action="${1:-}"
+    target="${2:-}"
+    if [[ "$action" == "inspect" && "${FAKE_VOLUME_EXISTS:-0}" == "1" && "$target" == "${FAKE_VOLUME_NAME:-}" ]]; then
+      exit 0
+    fi
+    exit 1
+    ;;
+  ps)
+    format=""
+    while [[ $# -gt 0 ]]; do
+      if [[ "$1" == "--format" ]]; then
+        format="${2:-}"
+        break
+      fi
+      shift
+    done
+    if [[ "$format" == "{{.Names}}" && -n "${FAKE_CONTAINER_NAME:-}" ]]; then
+      printf '%s\n' "$FAKE_CONTAINER_NAME"
+    elif [[ "$format" == "{{.ID}} {{.Status}}" && -n "${FAKE_PS_STATUS_LINE:-}" ]]; then
+      printf '%s\n' "$FAKE_PS_STATUS_LINE"
+    fi
+    exit 0
+    ;;
+  exec)
+    exit "${FAKE_EXEC_CODE:-1}"
+    ;;
+  *)
+    exit 1
+    ;;
+esac
+BASH);
+        $process = new Process(
+            [$helperPath, $tempRoot],
+            $tempRoot,
+            array_merge([
+                'PATH' => $tempRoot.'/fake-bin:'.getenv('PATH'),
+                'FAKE_DOCKER_LOG' => $tempRoot.'/docker.log',
+            ], $fakeEnv),
+            null,
+            20,
+        );
+        $process->run();
+
+        return $process;
+    }
+
+    private function envValue(string $tempRoot, string $key): string
+    {
+        $contents = file_get_contents($tempRoot.'/.env');
+        $this->assertIsString($contents);
+        foreach (preg_split("/\r\n|\n|\r/", $contents) as $line) {
+            if (str_starts_with($line, $key.'=')) {
+                return substr($line, strlen($key) + 1);
+            }
+        }
+
+        $this->fail($key.' missing from .env');
+    }
+
+    private function fakeDockerLog(string $tempRoot): string
+    {
+        $log = $tempRoot.'/docker.log';
+        if (! is_file($log)) {
+            return '';
+        }
+        $contents = file_get_contents($log);
+
+        return is_string($contents) ? $contents : '';
+    }
+
 }
