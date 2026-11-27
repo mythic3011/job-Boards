@@ -30,9 +30,16 @@ class HttpLogRedactionService
         return $this->buildUrl($parts, $query);
     }
 
+    private function redactSensitivePath(string $path): string
+    {
+        $redacted = preg_replace('#(/reset-password/)[^/?#]+#', '$1[REDACTED]', $path);
+
+        return is_string($redacted) ? $redacted : $path;
+    }
+
     private function isSensitiveKey(string $key): bool
     {
-        return (bool) preg_match('/(token|code|session|secret|password|recovery|signature|sig|auth|key)/i', $key);
+        return (bool) preg_match('/(token|code|session|secret|password|recovery|signature|sig|auth|key|email)/i', $key);
     }
 
     /**
@@ -46,7 +53,7 @@ class HttpLogRedactionService
         $auth = $user !== '' ? "{$user}{$pass}@" : '';
         $host = $parts['host'] ?? '';
         $port = isset($parts['port']) ? ":{$parts['port']}" : '';
-        $path = $parts['path'] ?? '';
+        $path = $this->redactSensitivePath($parts['path'] ?? '');
         $fragment = isset($parts['fragment']) ? "#{$parts['fragment']}" : '';
         $queryPart = $query !== '' ? "?{$query}" : '';
 

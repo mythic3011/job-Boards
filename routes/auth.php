@@ -40,6 +40,15 @@ Route::post('/register', [RegisterController::class, 'store'])
     ->middleware(['guest'])
     ->name('register.store');
 
+// Password reset views are owned here so Fortify cannot also register the POST handlers.
+Route::get('/forgot-password', function () {
+    return view('auth.forgot-password');
+})->middleware(['guest'])->name('password.request');
+
+Route::get('/reset-password/{token}', function (Request $request) {
+    return view('auth.reset-password', ['request' => $request]);
+})->middleware(['guest'])->name('password.reset');
+
 // Override Fortify's password reset email route to require 2FA
 Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])
     ->middleware(['guest'])

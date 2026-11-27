@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Tests\Support\ObsTestFixtures;
 
 final class InstallDemoModeContractTest extends TestCase
 {
@@ -134,6 +135,7 @@ BASH);
 
         copy($this->repoRoot.'/install.sh', $tempRoot.'/install.sh');
         chmod($tempRoot.'/install.sh', 0755);
+        ObsTestFixtures::copyInstallLayer($this->repoRoot, $tempRoot);
 
         mkdir($tempRoot.'/ops/lib', 0777, true);
         copy($this->repoRoot.'/ops/lib/common.sh', $tempRoot.'/ops/lib/common.sh');

@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Services\AuditLogger;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -55,16 +56,31 @@ class HoneypotProtection
         }
 
         try {
-            $renderTime = decrypt($timingToken);
+            $decoded = decrypt($timingToken);
         } catch (\Throwable) {
             return $this->reject($request, 'invalid_timing_token');
         }
 
-        if (!is_int($renderTime) && !ctype_digit((string) $renderTime)) {
+        if (is_array($decoded)) {
+            $issuedAt = $decoded['t'] ?? null;
+            $nonce = $decoded['n'] ?? null;
+            if ((! is_int($issuedAt) && ! ctype_digit((string) $issuedAt)) || ! is_string($nonce) || $nonce === '') {
+                return $this->reject($request, 'invalid_timing_token');
+            }
+            if (! $request->hasSession() || ! $this->consumeSessionNonce($request, $nonce)) {
+                return $this->reject($request, 'reused_timing_token');
+            }
+            $renderTime = (int) $issuedAt;
+        } elseif (is_int($decoded) || ctype_digit((string) $decoded)) {
+            if (! $this->consumeLegacyTimingToken($timingToken)) {
+                return $this->reject($request, 'reused_timing_token');
+            }
+            $renderTime = (int) $decoded;
+        } else {
             return $this->reject($request, 'invalid_timing_token');
         }
 
-        $elapsed = time() - (int) $renderTime;
+        $elapsed = time() - $renderTime;
         $minTime = (int) config('honeypot.min_time', 3);
         if ($elapsed < $minTime) {
             return $this->reject($request, 'submission_too_fast', [
@@ -98,6 +114,26 @@ class HoneypotProtection
         }
 
         return false;
+    }
+
+    private function consumeSessionNonce(Request $request, string $nonce): bool
+    {
+        $pending = $request->session()->get('honeypot.nonces', []);
+        if (! is_array($pending) || ! array_key_exists($nonce, $pending)) {
+            return false;
+        }
+
+        unset($pending[$nonce]);
+        $request->session()->put('honeypot.nonces', $pending);
+
+        return true;
+    }
+
+    private function consumeLegacyTimingToken(string $timingToken): bool
+    {
+        $ttl = max(1, (int) config('honeypot.max_time', 3600));
+
+        return Cache::add('honeypot:timing:'.hash('sha256', $timingToken), true, now()->addSeconds($ttl));
     }
 
     protected function reject(Request $request, string $reason, array $meta = []): Response

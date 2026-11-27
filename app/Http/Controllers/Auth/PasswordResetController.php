@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Actions\Fortify\SendPasswordResetLinkWithTwoFactor;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\AdminPasswordReset;
 use App\Services\AuditLogger;
 use App\Services\PasswordLifecycleService;
 use Illuminate\Http\RedirectResponse;
@@ -69,7 +70,10 @@ class PasswordResetController extends Controller
         $user = User::where('email', $request->email)->first();
 
         // Skip 2FA check if this reset was admin-initiated
-        $adminInitiated = $user && Cache::pull('admin_reset:'.$request->token);
+        $token = $request->input('token');
+        $adminInitiated = $user
+            && is_string($token)
+            && Cache::pull(AdminPasswordReset::cacheKey($token));
 
         if ($user) {
             try {

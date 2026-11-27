@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Tests\Support\ObsTestFixtures;
 
 final class BootstrapRuntimeBridgeShellContractTest extends TestCase
 {
@@ -327,6 +328,7 @@ BASH;
         $scriptPath = $tempRoot.'/bootstrap-env.sh';
         copy($this->repoRoot.'/bootstrap-env.sh', $scriptPath);
         chmod($scriptPath, 0755);
+        ObsTestFixtures::copyBootstrapEnvLayer($this->repoRoot, $tempRoot);
 
         mkdir($tempRoot.'/ops/bootstrap', 0777, true);
         copy($this->repoRoot.'/ops/bootstrap/contract.json', $tempRoot.'/ops/bootstrap/contract.json');

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\AdminPasswordReset;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -32,7 +33,7 @@ class AdminUserSecurityService
         );
 
         $token = Password::broker()->createToken($target);
-        Cache::put('admin_reset:'.$token, true, now()->addMinutes(60));
+        Cache::put(AdminPasswordReset::cacheKey($token), true, now()->addMinutes(60));
 
         $this->auditLogger->logBusinessEvent(
             eventType: 'user.force_password_reset',

@@ -50,6 +50,10 @@ class ProfileController extends Controller
                 'email' => $request->input('email'),
             ];
 
+            if ($request->filled('current_password')) {
+                $payload['current_password'] = $request->input('current_password');
+            }
+
             if ($request->hasFile('profile_image')) {
                 $payload['profile_image'] = $request->file('profile_image');
             }
@@ -74,7 +78,7 @@ class ProfileController extends Controller
             // NOT: keep profile img if fail
             return back()
                 ->withErrors($e->errors())
-                ->withInput($request->except(['profile_image']));
+                ->withInput($request->except(['profile_image', 'current_password']));
         } catch (\Exception $e) {
             \Log::error('Profile update failed', [
                 'user_id' => Auth::id(),
@@ -84,7 +88,7 @@ class ProfileController extends Controller
 
             return back()
                 ->withErrors(['error' => 'Profile update failed. Please try again.'])
-                ->withInput($request->except(['profile_image']));
+                ->withInput($request->except(['profile_image', 'current_password']));
         }
     }
 

@@ -17,9 +17,9 @@ class BotFingerprintProbeLogContractTest extends TestCase
         $this->assertStringContainsString("log_format blue_team_fp_probe 'trap=bot_fingerprint probe=\$arg_probe signal=\$arg_signal method=\$request_method status=\$status '", $nginx);
         $this->assertStringContainsString('access_log /var/log/nginx/fp-trap.log blue_team_fp_probe;', $nginx);
         $this->assertStringNotContainsString('"POST /api/bot/fp-log" in evt.Line.Raw', $scenario);
-        $this->assertStringContainsString('"trap=bot_fingerprint" in evt.Line.Raw', $scenario);
-        $this->assertStringContainsString('"probe=banned_page" in evt.Line.Raw', $scenario);
-        $this->assertStringContainsString('"method=POST" in evt.Line.Raw', $scenario);
-        $this->assertStringContainsString('"status=204" in evt.Line.Raw', $scenario);
+        $this->assertStringContainsString("evt.Line.Raw contains 'trap=bot_fingerprint'", $scenario);
+        $this->assertStringContainsString("evt.Line.Raw contains 'probe=banned_page'", $scenario);
+        $this->assertStringContainsString("evt.Line.Raw contains 'method=POST'", $scenario);
+        $this->assertStringContainsString("evt.Line.Raw contains 'status=204'", $scenario);
     }
 }

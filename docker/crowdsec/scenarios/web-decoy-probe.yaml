@@ -1,0 +1,12 @@
+type: trigger
+name: local/web-decoy-probe
+description: "Request hit a blue-team decoy path"
+filter: >
+  evt.Meta.log_type == 'blue_team_trap' &&
+  evt.Line.Raw contains 'trap=web_decoy' &&
+  evt.Line.Raw contains 'trap_name='
+groupby: evt.Meta.source_ip
+blackhole: 1h
+labels:
+  behavior: "http:scan"
+  remediation: true

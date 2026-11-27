@@ -94,52 +94,6 @@
 
     postProbe("page_load");
 
-    if (crypto && crypto.subtle) {
-        const seed = new TextEncoder().encode(Math.random().toString(36));
-        crypto.subtle
-            .importKey("raw", seed, { name: "PBKDF2" }, false, [
-                "deriveBits",
-            ])
-            .then(function (key) {
-                return crypto.subtle.deriveBits(
-                    {
-                        name: "PBKDF2",
-                        salt: new TextEncoder().encode(location.hostname),
-                        iterations: 200000,
-                        hash: "SHA-256",
-                    },
-                    key,
-                    256,
-                );
-            })
-            .then(function (bits) {
-                void bits;
-            });
-
-        setTimeout(function () {
-            const seed2 = new TextEncoder().encode(Math.random().toString(36));
-            crypto.subtle
-                .importKey("raw", seed2, { name: "PBKDF2" }, false, [
-                    "deriveBits",
-                ])
-                .then(function (key) {
-                    return crypto.subtle.deriveBits(
-                        {
-                            name: "PBKDF2",
-                            salt: new TextEncoder().encode(location.hostname + "2"),
-                            iterations: 200000,
-                            hash: "SHA-256",
-                        },
-                        key,
-                        256,
-                    );
-                })
-                .then(function (bits) {
-                    void bits;
-                });
-        }, 8000);
-    }
-
     let beaconFired = false;
     document.addEventListener(
         "mousemove",

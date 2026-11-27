@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ObsTestFixtures;
 
 class NginxSslModeContractTest extends TestCase
 {
@@ -58,7 +59,7 @@ class NginxSslModeContractTest extends TestCase
 
     public function test_install_bootstrap_delegates_ssl_materialization_to_ops_script(): void
     {
-        $install = file_get_contents($this->repoRoot.'/install.sh');
+        $install = ObsTestFixtures::installLayerSource($this->repoRoot);
         $bootstrapScript = file_get_contents($this->repoRoot.'/ops/bootstrap/bootstrap-nginx-ssl.sh');
 
         $this->assertIsString($install);
@@ -80,22 +81,22 @@ class NginxSslModeContractTest extends TestCase
         $this->assertStringContainsString('SSL_CUSTOM_CA_BUNDLE_PATH', $bootstrapScript);
         $this->assertStringContainsString('provision_custom()', $bootstrapScript);
 
-        $install = file_get_contents($this->repoRoot.'/install.sh');
+        $install = ObsTestFixtures::installLayerSource($this->repoRoot);
         $this->assertIsString($install);
         $this->assertStringContainsString('SSL_CUSTOM_CA_BUNDLE_PATH', $install);
     }
 
     public function test_ssl_switch_only_persists_env_after_runtime_switch_succeeds(): void
     {
-        $install = file_get_contents($this->repoRoot.'/install.sh');
+        $install = file_get_contents($this->repoRoot.'/ops/install/cmd/ssl-switch.sh');
 
         $this->assertIsString($install);
 
         $switchCallPos = strpos($install, '"${ROOT_DIR}/ops/bootstrap/bootstrap-nginx-ssl.sh" switch');
         $persistCallPos = strpos($install, 'persist_ssl_env_overrides', $switchCallPos === false ? 0 : $switchCallPos);
 
-        $this->assertNotFalse($switchCallPos, 'install.sh should delegate runtime switching to bootstrap-nginx-ssl.sh.');
-        $this->assertNotFalse($persistCallPos, 'install.sh should persist SSL env overrides after switching.');
+        $this->assertNotFalse($switchCallPos, 'ssl-switch should delegate runtime switching to bootstrap-nginx-ssl.sh.');
+        $this->assertNotFalse($persistCallPos, 'ssl-switch should persist SSL env overrides after switching.');
         $this->assertGreaterThan($switchCallPos, $persistCallPos, 'ssl-switch should not rewrite .env before the runtime switch succeeds.');
     }
 

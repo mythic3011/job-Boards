@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Tests\Concerns\InteractsWithBrowserRequests;
 use Tests\Concerns\UsesInMemorySqlite;
@@ -34,7 +33,7 @@ class ProfileUpdateFlowTest extends TestCase
             'login_id' => 'member1',
             'nickname' => 'Old Name',
             'email' => 'old@example.com',
-            'password' => Hash::make('StrongPass123!'),
+            'password' => 'CurrentPass123!',
             'user_type' => 'individual',
         ]);
 
@@ -43,6 +42,7 @@ class ProfileUpdateFlowTest extends TestCase
             ->put(route('profile.update'), [
                 'nickname' => 'New Name',
                 'email' => 'new@example.com',
+                'current_password' => 'CurrentPass123!',
             ])
             ->assertRedirect(route('profile.show'))
             ->assertSessionHas('success', 'Profile updated successfully.');

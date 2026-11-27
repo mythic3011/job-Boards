@@ -1453,11 +1453,11 @@ BASH);
         $this->assertIsString($composeContents);
         $this->assertIsString($nginxContents);
         $this->assertStringContainsString('- ".:/var/www/html:ro"', $composeContents);
-        $this->assertStringContainsString('server laravel.test:9000;', $nginxContents);
+        $this->assertStringContainsString('default laravel.test:9000;', $nginxContents);
         $this->assertStringContainsString('root /var/www/html/public;', $nginxContents);
         $this->assertStringContainsString('try_files $uri $uri/ /index.php?$query_string;', $nginxContents);
         $this->assertStringContainsString('location = /index.php {', $nginxContents);
-        $this->assertStringContainsString('fastcgi_pass laravel;', $nginxContents);
+        $this->assertStringContainsString('fastcgi_pass $php_upstream;', $nginxContents);
         $this->assertStringContainsString('fastcgi_param SCRIPT_FILENAME /var/www/html/public/index.php;', $nginxContents);
         $this->assertStringNotContainsString('server laravel.test:80;', $nginxContents);
     }

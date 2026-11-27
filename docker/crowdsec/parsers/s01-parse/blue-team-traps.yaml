@@ -1,0 +1,15 @@
+onsuccess: next_stage
+filter: "evt.Line.Labels.type == 'blue-team-trap'"
+name: local/blue-team-traps
+description: "Parse blue-team decoy and fingerprint trap logs"
+pattern_syntax:
+  BT_IP: "[0-9A-Fa-f:.]+"
+nodes:
+  - grok:
+      pattern: 'source_ip=%{BT_IP:source_ip}'
+      apply_on: Line.Raw
+statics:
+  - meta: log_type
+    value: blue_team_trap
+  - meta: source_ip
+    expression: evt.Parsed.source_ip

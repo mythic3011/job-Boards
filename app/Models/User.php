@@ -122,6 +122,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     /**
@@ -197,11 +199,21 @@ class User extends Authenticatable
 
     private function canResolveAdminRole(): bool
     {
+        // Cache only a positive result. A miss must stay uncached so install
+        // can create the permission tables in the same process and then resolve.
+        static $resolved = false;
+
+        if ($resolved) {
+            return true;
+        }
+
         $permissionTables = config('permission.table_names', []);
         $rolesTable = $permissionTables['roles'] ?? 'roles';
         $modelHasRolesTable = $permissionTables['model_has_roles'] ?? 'model_has_roles';
 
-        return Schema::hasTable($rolesTable) && Schema::hasTable($modelHasRolesTable);
+        $resolved = Schema::hasTable($rolesTable) && Schema::hasTable($modelHasRolesTable);
+
+        return $resolved;
     }
 
     /**

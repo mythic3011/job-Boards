@@ -109,7 +109,8 @@ ENV);
         $this->writeExecutable($tempRoot.'/bootstrap-env.sh', "#!/usr/bin/env bash\nexit 0\n");
         $this->writeExecutable($tempRoot.'/ops/bootstrap/bootstrap-obs.sh', ObsTestFixtures::bootstrapObsGeneratedEnvScript($tempRoot.'/.blue-team-vm'));
 
-        $scriptContents = file_get_contents($scriptPath);
+        $runtimePath = $tempRoot.'/ops/install/lib/runtime.sh';
+        $scriptContents = file_get_contents($runtimePath);
         $this->assertIsString($scriptContents);
         $patchedScript = (string) preg_replace(
             '/wait_for "Container starting" 30 docker exec "\\$\\{?CONTAINER\\}?" true/',
@@ -119,10 +120,9 @@ ENV);
         );
         $this->assertNotSame($scriptContents, $patchedScript, 'Failed to patch wait_for timeout in install fixture.');
         file_put_contents(
-            $scriptPath,
+            $runtimePath,
             $patchedScript,
         );
-        chmod($scriptPath, 0755);
 
         $this->writeExecutable($fakeBin.'/docker', <<<BASH
 #!/usr/bin/env bash
@@ -1391,7 +1391,7 @@ BASH);
 
     public function test_install_script_drops_external_qr_fallback_and_tmp_secret_spoolers_by_default(): void
     {
-        $contents = file_get_contents($this->repoRoot.'/install.sh');
+        $contents = ObsTestFixtures::installLayerSource($this->repoRoot);
 
         $this->assertIsString($contents);
         $this->assertStringNotContainsString('api.qrserver.com', $contents);
@@ -1627,7 +1627,7 @@ BASH);
 
     public function test_install_script_relies_on_shared_compose_honeypot_preload_instead_of_inline_export(): void
     {
-        $contents = file_get_contents($this->repoRoot.'/install.sh');
+        $contents = ObsTestFixtures::installLayerSource($this->repoRoot);
         $commonContents = file_get_contents($this->repoRoot.'/ops/lib/common.sh');
 
         $this->assertIsString($contents);
@@ -1690,6 +1690,7 @@ BASH);
         mkdir(dirname($commonLibPath), 0777, true);
         copy($this->repoRoot.'/install.sh', $scriptPath);
         ObsTestFixtures::installCommonLibFixture($this->repoRoot, $tempRoot);
+        ObsTestFixtures::copyInstallLayer($this->repoRoot, $tempRoot);
         $this->writeExecutable($nginxSslBootstrapPath, "#!/usr/bin/env bash\nset -euo pipefail\nexit 0\n");
         chmod($scriptPath, 0755);
         chmod($commonLibPath, 0755);

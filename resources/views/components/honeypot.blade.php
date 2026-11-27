@@ -19,4 +19,4 @@
         tabindex="-1"
     >
 </div>
-<input type="hidden" name="_timing" value="{{ encrypt(time()) }}" data-bwignore="true" data-1p-ignore="true" data-lpignore="true">
+<input type="hidden" name="_timing" value="{{ \App\Support\HoneypotToken::issue() }}" data-bwignore="true" data-1p-ignore="true" data-lpignore="true">

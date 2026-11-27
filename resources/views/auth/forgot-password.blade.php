@@ -1,7 +1,7 @@
 <x-layouts.base :title="'Forgot Password'" :show-header="false">
     <x-auth.shell
         title="Reset your password"
-        subtitle="Enter your username or email first. If two-factor is enabled, enter OTP to continue."
+        subtitle="Enter your username or email and, if the account uses an authenticator, the current code."
         max-width="max-w-3xl"
     >
         <x-slot:icon>
@@ -12,8 +12,7 @@
 
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.75fr)] lg:items-start">
             <x-ui.card padding="p-8">
-                @php($requiresOtp = old('code') || $errors->has('code'))
-                <form class="space-y-6" action="{{ route('password.email') }}" method="POST" x-data="{ requiresOtp: {{ $requiresOtp ? 'true' : 'false' }} }">
+                <form class="space-y-6" action="{{ route('password.email') }}" method="POST">
                     @csrf
                     <x-honeypot />
 
@@ -26,17 +25,16 @@
                             autocomplete="username"
                             required
                             value="{{ old('login', old('email')) }}"
+                            aria-invalid="{{ $errors->has('login') || $errors->has('email') ? 'true' : 'false' }}"
+                            @if($errors->has('login') || $errors->has('email')) aria-describedby="login-error" @endif
                             class="theme-input block w-full rounded-xl border px-3 py-2.5 text-sm transition-shadow {{ $errors->has('login') || $errors->has('email') ? 'theme-input-error' : '' }}"
                         >
-                        @error('login')
-                            <p class="theme-error-text mt-1.5 text-sm">{{ $message }}</p>
-                        @enderror
-                        @error('email')
-                            <p class="theme-error-text mt-1.5 text-sm">{{ $message }}</p>
-                        @enderror
+                        @if($errors->has('login') || $errors->has('email'))
+                            <p id="login-error" class="theme-error-text mt-1.5 text-sm" role="alert">{{ $errors->first('login') ?: $errors->first('email') }}</p>
+                        @endif
                     </div>
 
-                    <div x-show="requiresOtp" x-cloak>
+                    <div>
                         <label for="code" class="theme-text-strong mb-1 block text-sm font-medium">Two-factor code (OTP)</label>
                         <input
                             id="code"
@@ -57,8 +55,7 @@
                     </div>
 
                     <x-ui.button type="submit" variant="primary" class="w-full justify-center">
-                        <span x-show="!requiresOtp">Check 2FA and continue</span>
-                        <span x-show="requiresOtp" x-cloak>Verify OTP and send reset link</span>
+                        Send reset link
                     </x-ui.button>
 
                     <div class="text-center">
@@ -77,9 +74,9 @@
                         Why verification is required
                     </summary>
                     <div class="theme-text-muted space-y-2 px-4 pb-4 text-sm leading-6">
-                        <p>Step 1: Enter username or email to check account security state.</p>
-                        <p>Step 2: If 2FA is enabled, enter OTP to receive reset link.</p>
-                        <p>If 2FA is not enabled, password reset is not available on this flow.</p>
+                        <p>Enter the username or email and the current authenticator code.</p>
+                        <p>The confirmation is the same whether or not that account can be reset.</p>
+                        <p>A link is sent only when the code matches an account that has two-factor authentication.</p>
                     </div>
                 </details>
             </x-ui.card>

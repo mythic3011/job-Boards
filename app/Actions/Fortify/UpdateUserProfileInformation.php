@@ -4,6 +4,7 @@ namespace App\Actions\Fortify;
 
 use App\Models\User;
 use App\Services\ProfileImageService;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
@@ -19,7 +20,7 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
      */
     public function update(User $user, array $input): void
     {
-        Validator::make($input, [
+        $rules = [
             'nickname' => ['required', 'string', 'max:255'],
             'email' => [
                 'required',
@@ -34,7 +35,27 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
                 'max:2048',
                 'mimetypes:'.implode(',', ProfileImageService::ALLOWED_MIME_TYPES),
             ],
-        ])->validateWithBag('updateProfileInformation');
+        ];
+
+        $emailChanged = strcasecmp(trim((string) ($input['email'] ?? '')), trim((string) $user->email)) !== 0;
+        if ($emailChanged) {
+            $rules['current_password'] = ['required', 'string'];
+        }
+
+        $validator = Validator::make($input, $rules);
+        $validator->after(function ($validator) use ($user, $input, $emailChanged): void {
+            if ($validator->errors()->isNotEmpty() || ! $emailChanged) {
+                return;
+            }
+
+            if (! Hash::check((string) ($input['current_password'] ?? ''), $user->password)) {
+                $validator->errors()->add(
+                    'current_password',
+                    'The provided password does not match your current password.',
+                );
+            }
+        });
+        $validator->validateWithBag('updateProfileInformation');
 
         $oldPath = $user->profile_image_path;
         $newPath = null;

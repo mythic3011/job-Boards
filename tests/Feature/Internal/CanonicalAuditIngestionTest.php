@@ -283,6 +283,76 @@ class CanonicalAuditIngestionTest extends TestCase
         ]);
     }
 
+    public function test_short_signature_is_forbidden_instead_of_throwing(): void
+    {
+        $payload = $this->canonicalPayload();
+        $headers = $this->signatureHeaders($payload);
+        $headers['X-Canonical-Audit-Signature'] = 'abc';
+
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->postJson('/api/internal/canonical-audit/events', $payload, $headers)
+            ->assertStatus(403);
+
+        $this->assertSame(0, AuditLog::query()->count());
+    }
+
+    public function test_identical_canonical_event_is_a_duplicate(): void
+    {
+        $payload = $this->canonicalPayload();
+        $headers = $this->signatureHeaders($payload);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->postJson('/api/internal/canonical-audit/events', $payload, $headers)
+            ->assertStatus(202)
+            ->assertJson(['status' => 'admitted']);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->postJson('/api/internal/canonical-audit/events', $payload, $headers)
+            ->assertStatus(202)
+            ->assertJson(['status' => 'duplicate']);
+
+        $this->assertSame(1, AuditLog::query()->count());
+    }
+
+    public function test_same_identity_with_different_metadata_conflicts(): void
+    {
+        $payload = $this->canonicalPayload();
+        $headers = $this->signatureHeaders($payload);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->postJson('/api/internal/canonical-audit/events', $payload, $headers)
+            ->assertStatus(202);
+
+        $payload['metadata']['reason'] = 'other_reason';
+
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->postJson('/api/internal/canonical-audit/events', $payload, $this->signatureHeaders($payload))
+            ->assertStatus(409);
+
+        $this->assertSame(1, AuditLog::query()->count());
+        $this->assertSame('invalid_credentials', AuditLog::query()->first()->meta['reason']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function canonicalPayload(): array
+    {
+        return [
+            'event_type' => 'audit.auth.verify.denied',
+            'request_id' => (string) Str::uuid(),
+            'source' => 'auth-service',
+            'outcome' => 'denied',
+            'actor_type' => 'guest',
+            'target_type' => 'monitoring_account',
+            'target_identifier' => 'monitoring-admin',
+            'occurred_at' => now()->subMinute()->toIso8601String(),
+            'metadata' => [
+                'reason' => 'invalid_credentials',
+            ],
+        ];
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      * @return array<string, string>

@@ -27,7 +27,7 @@ class AuthenticationService
         // Check account lock status
         if ($user && $user->isLocked()) {
             $this->handleLockedAccount($user, $request, $username);
-            $this->throwLockoutException($user);
+            $this->throwLockoutException();
         }
 
         // Verify credentials
@@ -176,8 +176,6 @@ class AuthenticationService
 
         if ($attempts >= $maxAttempts) {
             $this->lockAccount($user, $request, $attempts, $lockoutMinutes);
-        } elseif ($attempts >= 2) {
-            $this->setProgressiveWarning($attempts, $maxAttempts);
         }
     }
 
@@ -214,41 +212,12 @@ class AuthenticationService
     }
 
     /**
-     * Set progressive warning messages for failed attempts.
+     * Locked and unknown accounts share one message so lock state is not an oracle.
      */
-    private function setProgressiveWarning(int $attempts, int $maxAttempts): void
+    private function throwLockoutException(): void
     {
-        $remaining = $maxAttempts - $attempts;
-
-        $message = $remaining === 1
-            ? 'Incorrect credentials. This is your last attempt before temporary lockout.'
-            : sprintf('Incorrect credentials. You have %d attempts remaining before temporary lockout.', $remaining);
-
-        session()->flash('warning', $message);
-    }
-
-    /**
-     * Throw lockout exception with detailed message.
-     */
-    private function throwLockoutException(User $user): void
-    {
-        $lockedUntil = $user->locked_until;
-        $minutesRemaining = max(1, $lockedUntil->diffInMinutes(now()));
-        $unlockTime = $lockedUntil->format('g:i A');
-
-        $message = sprintf(
-            'Your account has been temporarily locked due to multiple failed login attempts. Please try again in %d %s (at %s).',
-            $minutesRemaining,
-            $minutesRemaining === 1 ? 'minute' : 'minutes',
-            $unlockTime
-        );
-
-        // Store lockout info for display
-        session()->flash('lockout_until', $lockedUntil->toDateTimeString());
-        session()->flash('lockout_minutes', $minutesRemaining);
-
         throw ValidationException::withMessages([
-            'login_id' => [$message],
+            'login_id' => ['These credentials do not match our records.'],
         ]);
     }
 

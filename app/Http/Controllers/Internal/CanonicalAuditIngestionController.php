@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Services\CanonicalAuditContract;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -37,33 +38,45 @@ class CanonicalAuditIngestionController extends Controller
             return response()->json(['message' => 'Invalid canonical audit payload'], 422);
         }
 
-        $log = AuditLog::query()->firstOrCreate(
-            [
-                'source' => (string) $payload['source'],
-                'request_id' => (string) $payload['request_id'],
-                'event_type' => (string) $payload['event_type'],
-                'outcome' => (string) $payload['outcome'],
-                'target_idcode' => (string) $payload['target_identifier'],
-            ],
-            [
-                'id' => (string) Str::uuid(),
-                'occurred_at' => $occurredAt,
-                'admitted_at' => now(),
-                'actor_user_id' => null,
-                'actor_type' => (string) $payload['actor_type'],
-                'method' => $this->methodForEvent((string) $payload['event_type']),
-                'path' => $this->pathForEvent((string) $payload['event_type']),
-                'status_code' => $this->statusCodeForOutcome((string) $payload['outcome']),
-                'ip' => null,
-                'user_agent' => null,
-                'target_type' => (string) $payload['target_type'],
-                'meta' => Arr::get($payload, 'metadata'),
-            ],
-        );
+        $identity = [
+            'source' => (string) $payload['source'],
+            'request_id' => (string) $payload['request_id'],
+            'event_type' => (string) $payload['event_type'],
+            'outcome' => (string) $payload['outcome'],
+            'target_idcode' => (string) $payload['target_identifier'],
+        ];
+        $attributes = [
+            'id' => (string) Str::uuid(),
+            'occurred_at' => $occurredAt,
+            'admitted_at' => now(),
+            'actor_user_id' => null,
+            'actor_type' => (string) $payload['actor_type'],
+            'method' => $this->methodForEvent((string) $payload['event_type']),
+            'path' => $this->pathForEvent((string) $payload['event_type']),
+            'status_code' => $this->statusCodeForOutcome((string) $payload['outcome']),
+            'ip' => null,
+            'user_agent' => null,
+            'target_type' => (string) $payload['target_type'],
+            'meta' => Arr::get($payload, 'metadata'),
+        ];
 
-        return response()->json([
-            'status' => $log->wasRecentlyCreated ? 'admitted' : 'duplicate',
-        ], 202);
+        $existing = AuditLog::query()->where($identity)->first();
+        if ($existing !== null) {
+            return $this->duplicateOrConflict($existing, $payload, $occurredAt);
+        }
+
+        try {
+            AuditLog::query()->create($identity + $attributes);
+        } catch (UniqueConstraintViolationException $exception) {
+            $existing = AuditLog::query()->where($identity)->first();
+            if ($existing !== null) {
+                return $this->duplicateOrConflict($existing, $payload, $occurredAt);
+            }
+
+            throw $exception;
+        }
+
+        return response()->json(['status' => 'admitted'], 202);
     }
 
     /**
@@ -117,8 +130,59 @@ class CanonicalAuditIngestionController extends Controller
         }
 
         $expected = hash_hmac('sha256', $request->getContent(), $secret);
+        if (strlen($signature) !== strlen($expected)) {
+            return false;
+        }
 
         return hash_equals($expected, $signature);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function duplicateOrConflict(AuditLog $existing, array $payload, ?CarbonImmutable $occurredAt): JsonResponse
+    {
+        if ($this->payloadConflicts($existing, $payload, $occurredAt)) {
+            return response()->json(['message' => 'Conflicting canonical audit payload'], 409);
+        }
+
+        return response()->json(['status' => 'duplicate'], 202);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function payloadConflicts(AuditLog $existing, array $payload, ?CarbonImmutable $occurredAt): bool
+    {
+        if ((string) $existing->actor_type !== (string) ($payload['actor_type'] ?? '')) {
+            return true;
+        }
+
+        if ((string) $existing->target_type !== (string) ($payload['target_type'] ?? '')) {
+            return true;
+        }
+
+        if ($this->canonicalMeta($existing->meta) !== $this->canonicalMeta(Arr::get($payload, 'metadata'))) {
+            return true;
+        }
+
+        $stored = $existing->occurred_at;
+        if (! $stored instanceof \DateTimeInterface || ! $occurredAt instanceof \DateTimeInterface) {
+            return true;
+        }
+
+        return abs($stored->getTimestamp() - $occurredAt->getTimestamp()) > 1;
+    }
+
+    private function canonicalMeta(mixed $meta): string
+    {
+        if (! is_array($meta) || $meta === []) {
+            return '';
+        }
+
+        ksort($meta);
+
+        return json_encode($meta) ?: '';
     }
 
     /**

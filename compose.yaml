@@ -83,6 +83,7 @@ services:
     nginx:
         container_name: jobs-boards-nginx
         labels:
+            - dev.jobs-boards.heal=true
             - dev.orbstack.domains=jobboard.local,jb.mythic3011.com
             - dev.orbstack.https-port=443
         build:
@@ -124,6 +125,8 @@ services:
             start_period: 20s
 
     auth-service:
+        labels:
+            - dev.jobs-boards.heal=true
         build:
             context: .
             dockerfile: docker/auth-service/Dockerfile
@@ -186,6 +189,8 @@ services:
 
     crowdsec:
         container_name: jobs-boards-crowdsec
+        labels:
+            - dev.jobs-boards.heal=true
         image: crowdsecurity/crowdsec:v1.7.7
         environment:
             CROWDSEC_REQUIRED_APPSEC_CONFIG: "${CROWDSEC_REQUIRED_APPSEC_CONFIG:-crowdsecurity/appsec-default}"
@@ -206,6 +211,9 @@ services:
             - ./docker/crowdsec/parsers/s02-enrich/whitelists.yaml:/etc/crowdsec/parsers/s02-enrich/local-whitelists.yaml:ro
             - ./docker/crowdsec/scenarios/laravel-bf.yaml:/etc/crowdsec/scenarios/laravel-bf.yaml:ro
             - ./docker/crowdsec/scenarios/path-scanner.yaml:/etc/crowdsec/scenarios/path-scanner.yaml:ro
+            - ./docker/crowdsec/scenarios/banned-page-probe.yaml:/etc/crowdsec/scenarios/banned-page-probe.yaml:ro
+            - ./docker/crowdsec/scenarios/web-decoy-probe.yaml:/etc/crowdsec/scenarios/web-decoy-probe.yaml:ro
+            - ./docker/crowdsec/parsers/s01-parse/blue-team-traps.yaml:/etc/crowdsec/parsers/s01-parse/blue-team-traps.yaml:ro
             - nginx-logs:/var/log/nginx:ro
             - ./storage/logs:/var/log/laravel:ro
             - crowdsec-db:/var/lib/crowdsec/data
@@ -247,6 +255,8 @@ services:
 
     prometheus:
         container_name: jobs-boards-prometheus
+        labels:
+            - dev.jobs-boards.heal=true
         image: prom/prometheus:latest
         volumes:
             - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -265,6 +275,8 @@ services:
 
     nginx-exporter:
         container_name: jobs-boards-nginx-exporter
+        labels:
+            - dev.jobs-boards.heal=true
         image: nginx/nginx-prometheus-exporter:latest
         command:
             - "--nginx.scrape-uri=http://nginx/nginx_status"
@@ -277,6 +289,8 @@ services:
 
     loki:
         container_name: jobs-boards-loki
+        labels:
+            - dev.jobs-boards.heal=true
         image: grafana/loki:latest
         command: -config.file=/etc/loki/local-config.yaml
         volumes:
@@ -290,6 +304,8 @@ services:
 
     promtail:
         container_name: jobs-boards-promtail
+        labels:
+            - dev.jobs-boards.heal=true
         image: grafana/promtail:latest
         command: -config.file=/etc/promtail/config.yaml
         volumes:
@@ -308,6 +324,8 @@ services:
 
     grafana:
         container_name: jobs-boards-grafana
+        labels:
+            - dev.jobs-boards.heal=true
         image: grafana/grafana:latest
         environment:
             GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_secret
@@ -354,6 +372,8 @@ services:
 
     laravel.test:
         container_name: jobs-boards-laravel.test
+        labels:
+            - dev.jobs-boards.heal=true
         build:
             context: .
             dockerfile: docker/Dockerfile.sail
@@ -395,9 +415,22 @@ services:
                 condition: service_healthy
             redis:
                 condition: service_healthy
+        restart: unless-stopped
+        healthcheck:
+            test:
+                [
+                    "CMD-SHELL",
+                    "php -r '$$socket=@fsockopen(\"127.0.0.1\", 9000); if (! $$socket) { exit(1); } fclose($$socket);'",
+                ]
+            interval: 15s
+            timeout: 5s
+            retries: 3
+            start_period: 20s
 
     queue-worker:
         container_name: jobs-boards-queue-worker
+        labels:
+            - dev.jobs-boards.heal=true
         build:
             context: .
             dockerfile: docker/Dockerfile.sail
@@ -442,6 +475,8 @@ services:
 
     postgres:
         container_name: jobs-boards-postgres
+        labels:
+            - dev.jobs-boards.heal=true
         image: postgres:15-alpine
         ports:
             - "127.0.0.1:${FORWARD_DB_PORT:-5432}:5432"
@@ -463,9 +498,12 @@ services:
             timeout: 5s
             retries: 5
             start_period: 10s
+        restart: unless-stopped
 
     redis:
         container_name: jobs-boards-redis
+        labels:
+            - dev.jobs-boards.heal=true
         image: redis:alpine
         ports:
             - "127.0.0.1:${FORWARD_REDIS_PORT:-6379}:6379"
@@ -479,6 +517,21 @@ services:
             timeout: 5s
             retries: 3
             start_period: 5s
+        restart: unless-stopped
+
+
+    service-heal:
+        container_name: jobs-boards-service-heal
+        image: docker:27.5.1-cli
+        network_mode: none
+        restart: unless-stopped
+        environment:
+            HEAL_INTERVAL_SECONDS: "10"
+            HEAL_COOLDOWN_SECONDS: "30"
+        volumes:
+            - /var/run/docker.sock:/var/run/docker.sock
+            - ./ops/heal/service-heal.sh:/usr/local/bin/service-heal.sh:ro
+        entrypoint: ["/bin/sh", "/usr/local/bin/service-heal.sh"]
 
 networks:
     sail:

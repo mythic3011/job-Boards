@@ -44,6 +44,8 @@ services:
     restart: "no"
 
   auth-service:
+    labels:
+      - dev.jobs-boards.heal=true
     build:
       context: .
       dockerfile: docker/auth-service/Dockerfile
@@ -107,6 +109,8 @@ services:
 
   prometheus:
     container_name: jobs-boards-prometheus
+    labels:
+        - dev.jobs-boards.heal=true
     image: prom/prometheus:latest
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -135,6 +139,8 @@ services:
 
   loki:
     container_name: jobs-boards-loki
+    labels:
+        - dev.jobs-boards.heal=true
     image: grafana/loki:latest
     command: -config.file=/etc/loki/local-config.yaml
     volumes:
@@ -146,6 +152,8 @@ services:
 
   promtail:
     container_name: jobs-boards-promtail
+    labels:
+        - dev.jobs-boards.heal=true
     image: grafana/promtail:latest
     command: -config.file=/etc/promtail/config.yaml
     volumes:
@@ -176,6 +184,8 @@ services:
 
   grafana:
     container_name: jobs-boards-grafana
+    labels:
+        - dev.jobs-boards.heal=true
     image: grafana/grafana:latest
     environment:
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_secret
@@ -210,6 +220,20 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+
+
+  service-heal:
+    container_name: jobs-boards-service-heal
+    image: docker:27.5.1-cli
+    network_mode: none
+    restart: unless-stopped
+    environment:
+      HEAL_INTERVAL_SECONDS: "10"
+      HEAL_COOLDOWN_SECONDS: "30"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./ops/heal/service-heal.sh:/usr/local/bin/service-heal.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/service-heal.sh"]
 
 networks:
   obs-plane:

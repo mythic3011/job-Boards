@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="max-w-5xl mx-auto">
-    <nav class="theme-text-muted mb-4 flex items-center gap-2 text-sm">
+    <nav class="theme-text-muted mb-4 flex items-center gap-2 text-sm" aria-label="Breadcrumb">
         <a href="{{ route('profile.show') }}" class="theme-link transition-colors">Profile</a>
         <svg style="width:14px;height:14px" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
@@ -87,6 +87,14 @@
                         />
                     </div>
 
+                    <x-ui.input
+                        label="Current password"
+                        name="current_password"
+                        type="password"
+                        autocomplete="current-password"
+                        help="Required only when you change the email address"
+                    />
+
                     <div class="theme-table-divider mt-6 grid grid-cols-1 gap-6 border-t pt-6 md:grid-cols-2">
                         <div>
                             <label class="theme-text-strong mb-1 block text-sm font-medium">Login ID</label>
@@ -168,9 +176,6 @@
                         <div class="theme-alert-warning group relative rounded-xl border px-4 py-3 text-sm">
                             <p class="font-medium">Change Password is locked</p>
                             <p class="mt-1 text-xs">Enable two-factor authentication first to access the password change flow.</p>
-                            <div class="pointer-events-none absolute left-4 top-full z-10 mt-2 w-64 rounded-lg border border-[var(--app-warning-border)] bg-[var(--app-panel-bg)] px-3 py-2 text-xs opacity-0 shadow-md transition-opacity group-hover:opacity-100">
-                                Enable and confirm 2FA in Security Settings to unlock password updates.
-                            </div>
                         </div>
                     @endif
                 </div>

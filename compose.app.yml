@@ -1,6 +1,8 @@
 services:
   nginx:
     container_name: jobs-boards-nginx
+    labels:
+        - dev.jobs-boards.heal=true
     build:
       context: ./docker/nginx
       dockerfile: Dockerfile
@@ -41,6 +43,8 @@ services:
 
   crowdsec:
     container_name: jobs-boards-crowdsec
+    labels:
+        - dev.jobs-boards.heal=true
     image: crowdsecurity/crowdsec:v1.7.7
     environment:
       CROWDSEC_REQUIRED_APPSEC_CONFIG: "${CROWDSEC_REQUIRED_APPSEC_CONFIG:-crowdsecurity/appsec-default}"
@@ -61,6 +65,9 @@ services:
       - ./docker/crowdsec/parsers/s02-enrich/whitelists.yaml:/etc/crowdsec/parsers/s02-enrich/local-whitelists.yaml:ro
       - ./docker/crowdsec/scenarios/laravel-bf.yaml:/etc/crowdsec/scenarios/laravel-bf.yaml:ro
       - ./docker/crowdsec/scenarios/path-scanner.yaml:/etc/crowdsec/scenarios/path-scanner.yaml:ro
+      - ./docker/crowdsec/scenarios/banned-page-probe.yaml:/etc/crowdsec/scenarios/banned-page-probe.yaml:ro
+      - ./docker/crowdsec/scenarios/web-decoy-probe.yaml:/etc/crowdsec/scenarios/web-decoy-probe.yaml:ro
+      - ./docker/crowdsec/parsers/s01-parse/blue-team-traps.yaml:/etc/crowdsec/parsers/s01-parse/blue-team-traps.yaml:ro
       - nginx-logs:/var/log/nginx:ro
       - ./storage/logs:/var/log/laravel:ro
       - crowdsec-db:/var/lib/crowdsec/data
@@ -102,6 +109,8 @@ services:
 
   laravel.test:
     container_name: jobs-boards-laravel.test
+    labels:
+        - dev.jobs-boards.heal=true
     build:
       context: .
       dockerfile: docker/Dockerfile.sail
@@ -149,6 +158,8 @@ services:
 
   queue-worker:
     container_name: jobs-boards-queue-worker
+    labels:
+        - dev.jobs-boards.heal=true
     build:
       context: .
       dockerfile: docker/Dockerfile.sail
@@ -187,6 +198,8 @@ services:
 
   postgres:
     container_name: jobs-boards-postgres
+    labels:
+        - dev.jobs-boards.heal=true
     image: postgres:15-alpine
     environment:
       POSTGRES_DB: ${DB_DATABASE:-jobs_db}
@@ -210,6 +223,8 @@ services:
 
   redis:
     container_name: jobs-boards-redis
+    labels:
+        - dev.jobs-boards.heal=true
     image: redis:alpine
     volumes:
       - sail-redis:/data
@@ -222,6 +237,20 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
+
+
+  service-heal:
+    container_name: jobs-boards-service-heal
+    image: docker:27.5.1-cli
+    network_mode: none
+    restart: unless-stopped
+    environment:
+      HEAL_INTERVAL_SECONDS: "10"
+      HEAL_COOLDOWN_SECONDS: "30"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./ops/heal/service-heal.sh:/usr/local/bin/service-heal.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/service-heal.sh"]
 
 networks:
   app-plane:

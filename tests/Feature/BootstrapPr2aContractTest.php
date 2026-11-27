@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Tests\Support\ObsTestFixtures;
 
 final class BootstrapPr2aContractTest extends TestCase
 {
@@ -122,8 +123,9 @@ final class BootstrapPr2aContractTest extends TestCase
         $tempRoot = $this->makeTempDir();
         $scriptPath = $this->bootstrapFixture($tempRoot);
 
+        $appKey = 'base64:'.base64_encode(str_repeat('k', 32));
         file_put_contents($tempRoot.'/.env.example', "APP_KEY=\nAPP_PREVIOUS_KEYS=\n");
-        file_put_contents($tempRoot.'/.env', "APP_KEY=base64:current-key\nAPP_PREVIOUS_KEYS=base64:old-one,base64:old-two\nMONITORING_PASSWORD=monitoring-secret\nSESSION_SECRET=session-secret\nDB_PASSWORD=db-secret\n");
+        file_put_contents($tempRoot.'/.env', "APP_KEY={$appKey}\nAPP_PREVIOUS_KEYS=base64:old-one,base64:old-two\nMONITORING_PASSWORD=monitoring-secret\nSESSION_SECRET=session-secret\nDB_PASSWORD=db-secret\n");
 
         $process = new Process(
             [$scriptPath, 'prepare', 'production'],
@@ -142,8 +144,35 @@ final class BootstrapPr2aContractTest extends TestCase
 
         $this->assertSame(0, $process->getExitCode(), $combinedOutput);
         $this->assertIsString($envContents);
-        $this->assertStringContainsString('APP_KEY=base64:current-key', $envContents);
+        $this->assertStringContainsString('APP_KEY='.$appKey, $envContents);
         $this->assertStringContainsString('APP_PREVIOUS_KEYS=base64:old-one,base64:old-two', $envContents);
+    }
+
+    public function test_prepare_production_rejects_an_invalid_existing_app_key(): void
+    {
+        $tempRoot = $this->makeTempDir();
+        $scriptPath = $this->bootstrapFixture($tempRoot);
+
+        file_put_contents($tempRoot.'/.env.example', "APP_KEY=\n");
+        file_put_contents($tempRoot.'/.env', "APP_KEY=base64:current-key\nMONITORING_PASSWORD=monitoring-secret\nSESSION_SECRET=session-secret\nDB_PASSWORD=db-secret\n");
+
+        $process = new Process(
+            [$scriptPath, 'prepare', 'production'],
+            $tempRoot,
+            null,
+            null,
+            20,
+        );
+        $process->run();
+
+        $combinedOutput = $process->getOutput().$process->getErrorOutput();
+
+        $this->assertNotSame(0, $process->getExitCode(), $combinedOutput);
+        $this->assertStringContainsString('invalid value for protected key APP_KEY', $combinedOutput);
+        $this->assertSame(
+            "APP_KEY=base64:current-key\nMONITORING_PASSWORD=monitoring-secret\nSESSION_SECRET=session-secret\nDB_PASSWORD=db-secret\n",
+            file_get_contents($tempRoot.'/.env'),
+        );
     }
 
     private function bootstrapFixture(string $tempRoot): string
@@ -152,6 +181,7 @@ final class BootstrapPr2aContractTest extends TestCase
 
         copy($this->repoRoot.'/bootstrap-env.sh', $scriptPath);
         chmod($scriptPath, 0755);
+        ObsTestFixtures::copyBootstrapEnvLayer($this->repoRoot, $tempRoot);
 
         mkdir($tempRoot.'/ops/bootstrap', 0777, true);
         copy($this->repoRoot.'/ops/bootstrap/contract.json', $tempRoot.'/ops/bootstrap/contract.json');

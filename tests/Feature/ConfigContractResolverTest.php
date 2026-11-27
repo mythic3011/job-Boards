@@ -112,11 +112,14 @@ class ConfigContractResolverTest extends TestCase
 
     public function test_shell_resolver_consumers_do_not_duplicate_phase1_default_obs_path_literals(): void
     {
-        $shellConsumers = [
-            $this->repoRoot.'/bootstrap-env.sh',
-            $this->repoRoot.'/ops/bootstrap/bootstrap-obs.sh',
-            $this->repoRoot.'/ops/lib/config-contract.sh',
-        ];
+        $shellConsumers = array_merge(
+            [
+                $this->repoRoot.'/bootstrap-env.sh',
+                $this->repoRoot.'/ops/bootstrap/bootstrap-obs.sh',
+                $this->repoRoot.'/ops/lib/config-contract.sh',
+            ],
+            glob($this->repoRoot.'/ops/bootstrap-env/*.sh') ?: []
+        );
 
         foreach ($shellConsumers as $path) {
             $contents = file_get_contents($path);

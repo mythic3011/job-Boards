@@ -1,7 +1,8 @@
 <x-layouts.base :title="'Reset Password'" :show-header="false">
     @php
         $token = $request->route('token');
-        $adminInitiated = \Illuminate\Support\Facades\Cache::has('admin_reset:' . $token);
+        $adminInitiated = is_string($token) && $token !== ''
+            && \Illuminate\Support\Facades\Cache::has(\App\Support\AdminPasswordReset::cacheKey($token));
     @endphp
 
     <x-auth.shell title="Set a new password" subtitle="Finish the recovery flow by choosing a strong replacement password.">

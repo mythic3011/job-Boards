@@ -117,6 +117,7 @@ class ProfileControllerBoundaryTest extends TestCase
     public function test_profile_update_does_not_mutate_sensitive_user_state_from_submitted_fields(): void
     {
         $user = $this->createUser();
+        $user->forceFill(['password' => 'CurrentPass123!'])->save();
 
         $twoFactorService = Mockery::mock(TwoFactorService::class);
         $this->app->instance(TwoFactorService::class, $twoFactorService);
@@ -126,6 +127,7 @@ class ProfileControllerBoundaryTest extends TestCase
             ->put(route('profile.update'), [
                 'nickname' => 'Boundary Safe',
                 'email' => 'safe@example.test',
+                'current_password' => 'CurrentPass123!',
                 'locked_until' => now()->addDay()->toDateTimeString(),
                 'two_factor_secret' => encrypt('secret'),
                 'two_factor_recovery_codes' => encrypt(json_encode(['CODE-ONE'])),

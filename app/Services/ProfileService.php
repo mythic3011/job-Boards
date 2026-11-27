@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -134,6 +135,10 @@ class ProfileService
             ],
         ];
 
+        if ($this->emailIsChanging($user, $data)) {
+            $rules['current_password'] = ['required', 'string'];
+        }
+
         // Only add profile_image validation if it's present in the data
         if (isset($data['profile_image'])) {
             $rules['profile_image'] = [
@@ -145,6 +150,18 @@ class ProfileService
         }
 
         $validator = Validator::make($data, $rules);
+        $validator->after(function ($validator) use ($user, $data): void {
+            if ($validator->errors()->isNotEmpty() || ! $this->emailIsChanging($user, $data)) {
+                return;
+            }
+
+            if (! Hash::check((string) ($data['current_password'] ?? ''), $user->password)) {
+                $validator->errors()->add(
+                    'current_password',
+                    'The provided password does not match your current password.',
+                );
+            }
+        });
 
         if ($validator->fails()) {
             \Log::warning('Profile validation failed', [
@@ -155,6 +172,15 @@ class ProfileService
         }
 
         $validator->validate();
+    }
+
+    private function emailIsChanging(User $user, array $data): bool
+    {
+        if (! array_key_exists('email', $data)) {
+            return false;
+        }
+
+        return strcasecmp(trim((string) $data['email']), trim((string) $user->email)) !== 0;
     }
 
     /**

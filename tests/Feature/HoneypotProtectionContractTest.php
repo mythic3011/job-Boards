@@ -131,6 +131,45 @@ class HoneypotProtectionContractTest extends TestCase
         $this->assertArrayNotHasKey('honeypot_value', $log->meta);
     }
 
+    public function test_reused_legacy_timing_token_is_rejected(): void
+    {
+        $token = encrypt(time() - 10);
+        $payload = [
+            'email' => 'user@example.test',
+            '_timing' => $token,
+        ];
+
+        $this->assertSame(204, $this->runMiddleware($payload)->getStatusCode());
+
+        $response = $this->runMiddleware($payload);
+        $this->assertSame(200, $response->getStatusCode());
+
+        $log = AuditLog::query()->latest('occurred_at')->first();
+        $this->assertNotNull($log);
+        $this->assertSame('reused_timing_token', $log->meta['reason']);
+    }
+
+    public function test_session_bound_timing_token_cannot_be_replayed(): void
+    {
+        $session = app('session')->driver();
+        $session->start();
+        $nonce = bin2hex(random_bytes(16));
+        $session->put('honeypot.nonces', [$nonce => true]);
+        $payload = [
+            'email' => 'user@example.test',
+            '_timing' => encrypt(['t' => time() - 10, 'n' => $nonce]),
+        ];
+
+        $this->assertSame(204, $this->runMiddleware($payload, '/forgot-password', null, $session)->getStatusCode());
+
+        $response = $this->runMiddleware($payload, '/forgot-password', null, $session);
+        $this->assertSame(200, $response->getStatusCode());
+
+        $log = AuditLog::query()->latest('occurred_at')->first();
+        $this->assertNotNull($log);
+        $this->assertSame('reused_timing_token', $log->meta['reason']);
+    }
+
     public function test_reset_password_path_is_treated_as_a_protected_honeypot_surface(): void
     {
         $response = $this->runMiddleware([
@@ -165,11 +204,14 @@ class HoneypotProtectionContractTest extends TestCase
         $this->assertSame(0, AuditLog::query()->count());
     }
 
-    protected function runMiddleware(array $payload, string $path = '/forgot-password', ?HoneypotProtection $middleware = null): Response
+    protected function runMiddleware(array $payload, string $path = '/forgot-password', ?HoneypotProtection $middleware = null, mixed $session = null): Response
     {
         $request = Request::create($path, 'POST', $payload);
         $request->server->set('REMOTE_ADDR', '127.0.0.1');
         $request->headers->set('User-Agent', 'Mozilla/5.0 (compatible; HoneypotTest/1.0)');
+        if ($session !== null) {
+            $request->setLaravelSession($session);
+        }
 
         return ($middleware ?? app(HoneypotProtection::class))->handle(
             $request,

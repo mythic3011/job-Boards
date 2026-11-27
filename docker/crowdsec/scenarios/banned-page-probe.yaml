@@ -1,13 +1,15 @@
 type: trigger
 name: custom/banned-page-probe
 description: "IP fired bot fingerprint beacon from banned page"
-filter: '"trap=bot_fingerprint" in evt.Line.Raw && "probe=banned_page" in evt.Line.Raw && "method=POST" in evt.Line.Raw && "status=204" in evt.Line.Raw'
+filter: >
+  evt.Meta.log_type == 'blue_team_trap' &&
+  evt.Line.Raw contains 'trap=bot_fingerprint' &&
+  evt.Line.Raw contains 'probe=banned_page' &&
+  evt.Line.Raw contains 'method=POST' &&
+  evt.Line.Raw contains 'status=204'
 groupby: evt.Meta.source_ip
-blackhole: 5m
+blackhole: 24h
 labels:
   service: http
   type: scan
   remediation: true
-decisions:
-  - type: ban
-    duration: 24h

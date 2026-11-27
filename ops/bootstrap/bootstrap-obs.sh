@@ -170,7 +170,7 @@ obs_render_prometheus_web_config() {
     [[ -n "${password_hash}" ]] || return 1
 
     bt_write_file "${OBS_PROMETHEUS_WEB_CONFIG_FILE}" "$(cat <<EOF
-$(obs_header_comment_block "prometheus.web-config.yml" ".blue-team-vm/rendered/prometheus.web-config.yml" "Prometheus basic auth runtime config consumed by the obs plane.")
+$(obs_header_comment_block "prometheus.web-config.yml" "${OBS_PROMETHEUS_WEB_CONFIG_FILE}" "Prometheus basic auth runtime config consumed by the obs plane.")
 basic_auth_users:
   "${username}": "${password_hash}"
 EOF
@@ -477,7 +477,7 @@ lines.extend(["", "prune: true", ""])
 header = "\n".join([
     "# Generated file: grafana.datasources.yml",
     "# Purpose: Grafana datasource provisioning rendered for the obs plane runtime.",
-    "# Repo path: .blue-team-vm/rendered/grafana.datasources.yml",
+    f"# Repo path: {output_path.as_posix()}",
     "# Regenerate via: ./ops/bootstrap/bootstrap-obs.sh prepare|apply",
     "",
 ])

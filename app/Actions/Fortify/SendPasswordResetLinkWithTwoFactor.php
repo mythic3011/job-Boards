@@ -20,6 +20,9 @@ class SendPasswordResetLinkWithTwoFactor
 
     /**
      * Send a password reset link with 2FA verification.
+     *
+     * Unknown accounts, accounts without 2FA, and bad codes all return the
+     * same status so the response cannot be used to enumerate users.
      */
     public function __invoke(array $input): array
     {
@@ -30,7 +33,6 @@ class SendPasswordResetLinkWithTwoFactor
             ]);
         }
 
-        // Rate limiting
         $key = 'password-reset-2fa:'.Str::transliterate(Str::lower($identifier));
         if (RateLimiter::tooManyAttempts($key, 3)) {
             $seconds = RateLimiter::availableIn($key);
@@ -39,72 +41,49 @@ class SendPasswordResetLinkWithTwoFactor
             ]);
         }
 
-        // Find user by login_id or email
         $user = User::query()
             ->where('login_id', $identifier)
             ->orWhere('email', Str::lower($identifier))
             ->first();
 
-        if (! $user) {
-            // Don't reveal if user exists
-            RateLimiter::hit($key, 300); // 5 minutes
-            return [
-                'status' => Password::RESET_LINK_SENT,
-                'local' => app()->environment('local'),
-            ];
-        }
-
-        if (! $this->twoFactorService->isEnabled($user)) {
-            RateLimiter::hit($key, 300);
-            throw ValidationException::withMessages([
-                'login' => ['This account cannot reset password here because two-factor authentication is not enabled.'],
-            ]);
+        if (! $user || ! $this->twoFactorService->isEnabled($user)) {
+            return $this->neutralResetResponse($key);
         }
 
         $verifiedWith = '2fa_code';
         if (empty($input['code']) && empty($input['recovery_code'])) {
-            throw ValidationException::withMessages([
-                'code' => ['Two-factor code is required.'],
-            ]);
+            return $this->neutralResetResponse($key);
         }
 
-        if (! empty($input['code']) || ! empty($input['recovery_code'])) {
-            if (! empty($input['code'])) {
-                $verified = $this->twoFactorService->verifyCode($user, (string) $input['code']);
-                if (! $verified) {
-                    RateLimiter::hit($key, 60);
-                    $this->auditLogger->logSecurityEvent(
-                        eventType: 'password_reset.invalid_2fa_code',
-                        request: request(),
-                        userId: $user->id,
-                        meta: ['ip' => request()->ip()]
-                    );
-                    throw ValidationException::withMessages([
-                        'code' => ['The authentication code is invalid.'],
-                    ]);
-                }
-                $verifiedWith = '2fa_code';
-            } else {
-                $verified = $this->twoFactorService->verifyAndConsumeRecoveryCode($user, (string) $input['recovery_code']);
-                if (! $verified) {
-                    RateLimiter::hit($key, 60);
-                    $this->auditLogger->logSecurityEvent(
-                        eventType: 'password_reset.invalid_recovery_code',
-                        request: request(),
-                        userId: $user->id,
-                        meta: ['ip' => request()->ip()]
-                    );
-                    throw ValidationException::withMessages([
-                        'recovery_code' => ['The recovery code is invalid.'],
-                    ]);
-                }
-                $verifiedWith = 'recovery_code';
+        if (! empty($input['code'])) {
+            $verified = $this->twoFactorService->verifyCode($user, (string) $input['code']);
+            if (! $verified) {
+                $this->auditLogger->logSecurityEvent(
+                    eventType: 'password_reset.invalid_2fa_code',
+                    request: request(),
+                    userId: $user->id,
+                    meta: ['ip' => request()->ip()]
+                );
+
+                return $this->neutralResetResponse($key);
             }
+        } else {
+            $verified = $this->twoFactorService->verifyAndConsumeRecoveryCode($user, (string) $input['recovery_code']);
+            if (! $verified) {
+                $this->auditLogger->logSecurityEvent(
+                    eventType: 'password_reset.invalid_recovery_code',
+                    request: request(),
+                    userId: $user->id,
+                    meta: ['ip' => request()->ip()]
+                );
+
+                return $this->neutralResetResponse($key);
+            }
+            $verifiedWith = 'recovery_code';
         }
 
-        // In local development we still avoid returning raw reset tokens to the caller.
         if (app()->environment('local')) {
-            $token = Password::broker()->createToken($user);
+            Password::createToken($user);
             RateLimiter::clear($key);
 
             Log::debug('Password reset token generated (LOCAL ONLY)', [
@@ -114,13 +93,13 @@ class SendPasswordResetLinkWithTwoFactor
 
             $this->auditLogger->logSecurityEvent(
                 eventType: 'password_reset.link_generated',
-                    request: request(),
-                    userId: $user->id,
-                    meta: [
-                        'ip' => request()->ip(),
-                        'verified_with' => $verifiedWith,
-                    ]
-                );
+                request: request(),
+                userId: $user->id,
+                meta: [
+                    'ip' => request()->ip(),
+                    'verified_with' => $verifiedWith,
+                ]
+            );
 
             return [
                 'status' => Password::RESET_LINK_SENT,
@@ -149,9 +128,19 @@ class SendPasswordResetLinkWithTwoFactor
             ];
         }
 
-        RateLimiter::hit($key, 60);
-        throw ValidationException::withMessages([
-            'login' => [__($status)],
-        ]);
+        return $this->neutralResetResponse($key);
+    }
+
+    /**
+     * @return array{status: string, local: bool}
+     */
+    private function neutralResetResponse(string $key): array
+    {
+        RateLimiter::hit($key, 300);
+
+        return [
+            'status' => Password::RESET_LINK_SENT,
+            'local' => app()->environment('local'),
+        ];
     }
 }

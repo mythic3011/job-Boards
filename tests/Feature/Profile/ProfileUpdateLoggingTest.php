@@ -55,13 +55,16 @@ class ProfileUpdateLoggingTest extends TestCase
 
         Log::swap($logger);
 
-        $user = User::factory()->create();
+        $user = User::factory()->create([
+            'password' => 'CurrentPass123!',
+        ]);
 
         $this->actingAs($user)
             ->withBrowser()
             ->put(route('profile.update'), [
                 'nickname' => 'Newnick',
                 'email' => 'new@example.com',
+                'current_password' => 'CurrentPass123!',
             ])
             ->assertRedirect(route('profile.show'))
             ->assertSessionHas('success', 'Profile updated successfully.');
@@ -78,6 +81,7 @@ class ProfileUpdateLoggingTest extends TestCase
         $user = User::factory()->create([
             'nickname' => 'Oldnick',
             'email' => 'old@example.com',
+            'password' => 'CurrentPass123!',
         ]);
 
         $this->actingAs($user)
@@ -85,6 +89,7 @@ class ProfileUpdateLoggingTest extends TestCase
             ->put(route('profile.update'), [
                 'nickname' => 'Newnick',
                 'email' => 'new@example.com',
+                'current_password' => 'CurrentPass123!',
             ])
             ->assertRedirect(route('profile.show'))
             ->assertSessionHas('success', 'Profile updated successfully.');

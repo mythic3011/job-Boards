@@ -4,6 +4,7 @@ namespace Tests\Unit\Services;
 
 use App\Models\User;
 use App\Services\AdminUserSecurityService;
+use App\Support\AdminPasswordReset;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +67,8 @@ class AdminUserSecurityServiceTest extends TestCase
 
         $this->assertSame($target->nickname, $result['reset_user_name']);
         $this->assertSame($target->email, $query['email'] ?? null);
-        $this->assertTrue(Cache::has('admin_reset:'.$token));
+        $this->assertTrue(Cache::has(AdminPasswordReset::cacheKey($token)));
+        $this->assertFalse(Cache::has('admin_reset:'.$token));
         $this->assertDatabaseHas('audit_logs', [
             'event_type' => 'user.force_password_reset',
             'actor_user_id' => $admin->id,

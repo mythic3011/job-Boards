@@ -23,7 +23,7 @@ class BootstrapEnvShellContractsTest extends TestCase
 
     public function test_bootstrap_env_uses_portable_python_handoff_and_keeps_atomic_write(): void
     {
-        $contents = file_get_contents($this->repoRoot.'/bootstrap-env.sh');
+        $contents = ObsTestFixtures::bootstrapEnvSource($this->repoRoot);
 
         $this->assertIsString($contents);
         $this->assertStringNotContainsString('@Q', $contents);
@@ -34,7 +34,7 @@ class BootstrapEnvShellContractsTest extends TestCase
 
     public function test_bootstrap_env_audits_the_canonical_audit_auth_service_secret_contract_via_generic_secret_classification(): void
     {
-        $contents = file_get_contents($this->repoRoot.'/bootstrap-env.sh');
+        $contents = ObsTestFixtures::bootstrapEnvSource($this->repoRoot);
         $example = file_get_contents($this->repoRoot.'/.env.advanced.example');
 
         $this->assertIsString($contents);
@@ -45,7 +45,7 @@ class BootstrapEnvShellContractsTest extends TestCase
 
     public function test_bootstrap_env_keeps_monitoring_password_as_the_only_primary_plaintext_operator_input(): void
     {
-        $contents = file_get_contents($this->repoRoot.'/bootstrap-env.sh');
+        $contents = ObsTestFixtures::bootstrapEnvSource($this->repoRoot);
         $example = file_get_contents($this->repoRoot.'/.env.advanced.example');
 
         $this->assertIsString($contents);
@@ -59,7 +59,7 @@ class BootstrapEnvShellContractsTest extends TestCase
 
     public function test_bootstrap_prepare_generates_and_validates_laravel_app_key_with_standard_base64(): void
     {
-        $contents = file_get_contents($this->repoRoot.'/bootstrap-env.sh');
+        $contents = ObsTestFixtures::bootstrapEnvSource($this->repoRoot);
 
         $this->assertIsString($contents);
         $this->assertStringContainsString('base64.b64encode(secrets.token_bytes(32))', $contents);
@@ -69,7 +69,7 @@ class BootstrapEnvShellContractsTest extends TestCase
 
     public function test_bootstrap_env_uses_shared_config_authority_for_grafana_secret_path_derivation(): void
     {
-        $contents = file_get_contents($this->repoRoot.'/bootstrap-env.sh');
+        $contents = ObsTestFixtures::bootstrapEnvSource($this->repoRoot);
 
         $this->assertIsString($contents);
         $this->assertStringContainsString('bt_config_resolve_key GRAFANA_ADMIN_SECRET_FILE', $contents);
@@ -78,7 +78,7 @@ class BootstrapEnvShellContractsTest extends TestCase
 
     public function test_bootstrap_env_persists_detected_or_default_shared_app_plane_network_into_env(): void
     {
-        $contents = file_get_contents($this->repoRoot.'/bootstrap-env.sh');
+        $contents = ObsTestFixtures::bootstrapEnvSource($this->repoRoot);
         $example = file_get_contents($this->repoRoot.'/.env.advanced.example');
 
         $this->assertIsString($contents);
@@ -92,8 +92,8 @@ class BootstrapEnvShellContractsTest extends TestCase
 
     public function test_shell_port_reassignment_uses_named_allocator_calls_instead_of_command_substitution(): void
     {
-        $bootstrapContents = file_get_contents($this->repoRoot.'/bootstrap-env.sh');
-        $installContents = file_get_contents($this->repoRoot.'/install.sh');
+        $bootstrapContents = ObsTestFixtures::bootstrapEnvSource($this->repoRoot);
+        $installContents = ObsTestFixtures::installLayerSource($this->repoRoot);
 
         $this->assertIsString($bootstrapContents);
         $this->assertIsString($installContents);
@@ -227,7 +227,7 @@ BASH;
 
     public function test_final_audit_dispatches_local_only_aws_vars_to_the_inactive_local_stack_handler(): void
     {
-        $contents = file_get_contents($this->repoRoot.'/bootstrap-env.sh');
+        $contents = ObsTestFixtures::bootstrapEnvSource($this->repoRoot);
 
         $this->assertIsString($contents);
         $this->assertStringContainsString('audit_inactive_local_stack_secret()', $contents);
@@ -516,7 +516,7 @@ BASH);
 
     private function extractFunction(string $name): string
     {
-        $contents = file_get_contents($this->repoRoot.'/bootstrap-env.sh');
+        $contents = ObsTestFixtures::bootstrapEnvSource($this->repoRoot);
         $this->assertIsString($contents);
 
         $pattern = sprintf('/^%s\\(\\) \\{\n.*?^\\}/ms', preg_quote($name, '/'));
@@ -540,6 +540,7 @@ BASH);
         $scriptPath = $tempRoot.'/bootstrap-env.sh';
 
         copy($this->repoRoot.'/bootstrap-env.sh', $scriptPath);
+        ObsTestFixtures::copyBootstrapEnvLayer($this->repoRoot, $tempRoot);
         copy($this->repoRoot.'/.env.example', $tempRoot.'/.env.example');
         ObsTestFixtures::installCommonLibFixture($this->repoRoot, $tempRoot);
         chmod($scriptPath, 0755);
