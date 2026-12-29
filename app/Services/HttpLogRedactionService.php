@@ -32,7 +32,7 @@ class HttpLogRedactionService
 
     private function redactSensitivePath(string $path): string
     {
-        $redacted = preg_replace('#(/reset-password/)[^/?#]+#', '$1[REDACTED]', $path);
+        $redacted = preg_replace('~(/reset-password/)[^/?#]+~', '$1[REDACTED]', $path);
 
         return is_string($redacted) ? $redacted : $path;
     }
