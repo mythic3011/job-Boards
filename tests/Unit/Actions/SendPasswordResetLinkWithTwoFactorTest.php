@@ -58,7 +58,7 @@ class SendPasswordResetLinkWithTwoFactorTest extends TestCase
                 'two_factor_recovery_codes' => encrypt(json_encode(['ABCD-EFGH-IJKL'])),
             ]);
 
-            Password::shouldReceive('broker->createToken')
+            Password::shouldReceive('createToken')
                 ->once()
                 ->with(Mockery::on(fn (User $candidate) => $candidate->is($user)))
                 ->andReturn('raw-reset-token');

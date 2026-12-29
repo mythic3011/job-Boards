@@ -44,10 +44,10 @@ class UserPolicyTest extends TestCase
         $actor = User::factory()->create(['user_type' => 'admin']);
         $target = User::factory()->individual()->create();
 
-        $this->assertFalse((new UserPolicy())->forcePasswordReset($actor, $target));
+        $this->assertFalse((new UserPolicy())->forcePasswordReset($actor, $target)->allowed());
 
         $actor->givePermissionTo('admin.users.force_password_reset');
 
-        $this->assertTrue((new UserPolicy())->forcePasswordReset($actor, $target));
+        $this->assertTrue((new UserPolicy())->forcePasswordReset($actor, $target)->allowed());
     }
 }
