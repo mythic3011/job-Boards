@@ -22,30 +22,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y shellcheck
 
-      - name: Syntax check all shell scripts
+      - name: Check syntax and lint all shell scripts
         shell: bash
         run: |
-          mapfile -t scripts < <(git ls-files '*.sh')
-          [ "${#scripts[@]}" -gt 0 ] || { echo "No shell scripts found"; exit 0; }
-
+          git ls-files -z '*.sh' > "$RUNNER_TEMP/shell-files"
           failed=0
-          for script in "${scripts[@]}"; do
-            first_line="$(head -n 1 "$script" || true)"
+          while IFS= read -r -d '' script; do
+            first_line="$(head -n 1 "$script")"
             case "$first_line" in
-              *bash*)
-                bash -n "$script" || failed=1
-                ;;
+              '#!'*bash*) dialect="bash" ;;
+              '#!'*/sh) dialect="sh" ;;
               *)
-                sh -n "$script" || failed=1
+                # These libraries inherit Bash from bootstrap-env.sh and install.sh.
+                case "$script" in
+                  ops/bootstrap-env/*|ops/install/*) dialect="bash" ;;
+                  *) echo "Unknown shell for $script" >&2; failed=1; continue ;;
+                esac
                 ;;
             esac
-          done
-
-          [ "$failed" -eq 0 ]
-
-      - name: Lint all shell scripts
-        shell: bash
-        run: |
-          mapfile -t scripts < <(git ls-files '*.sh')
-          [ "${#scripts[@]}" -gt 0 ] || { echo "No shell scripts found"; exit 0; }
-          shellcheck -x -S warning "${scripts[@]}"
+            "$dialect" -n "$script" || failed=1
+            shellcheck -x -S warning -s "$dialect" "$script" || failed=1
+          done < "$RUNNER_TEMP/shell-files"
+          exit "$failed"
