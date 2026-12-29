@@ -19,5 +19,6 @@ run_pr2a_prepare() {
     [[ -f .env.example ]] || { echo "Error: .env.example not found"; exit 1; }
     [[ -f .env ]] || { cp .env.example .env; echo "Created .env from .env.example"; }
 
-    SCRIPT_DIR="${SCRIPT_DIR}" PREPARE_MODE="${prepare_mode}" python3 "${SCRIPT_DIR}/ops/bootstrap-env/prepare.py"
+    local prepare_script="${SCRIPT_DIR}/ops/bootstrap-env/prepare.py"
+    SCRIPT_DIR="${SCRIPT_DIR}" PREPARE_MODE="${prepare_mode}" python3 "${prepare_script}"
 }

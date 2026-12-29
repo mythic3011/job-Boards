@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# This sourced file supplies DEPLOY_* variables to vps-deploy.sh.
+# shellcheck disable=SC2034
 
 TARGETS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./_builder.sh
@@ -10,7 +12,6 @@ TARGET_PROFILE_NAME="${TARGET_PROFILE_NAME:-lab-env}"
 LAB_DEPLOY_PUBLIC_HOST="${LAB_DEPLOY_PUBLIC_HOST:-}"
 LAB_DEPLOY_EXTRA_HOSTS="${LAB_DEPLOY_EXTRA_HOSTS:-}"
 
-# shellcheck disable=SC2034
 # These DEPLOY_* variables are the sourced output contract consumed by ops/deploy/vps-deploy.sh.
 DEPLOY_PROFILE_NAME="${TARGET_PROFILE_NAME:-lab-env}"
 DEPLOY_PROFILE_KIND="${TARGET_PROFILE_KIND:-lab}"

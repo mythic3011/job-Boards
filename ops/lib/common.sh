@@ -250,7 +250,7 @@ bt_port_in_use() {
 
     if command -v ss >/dev/null 2>&1; then
         has_local_probe=1
-        ss -tlnH 2>/dev/null | awk '{print $4}' | grep -qE "(^|[:.])${port}$" && return 0
+        ss -tlnH 2>/dev/null | awk '{print $4}' | grep -E "(^|[:.])${port}$" >/dev/null && return 0
     fi
     if command -v lsof >/dev/null 2>&1; then
         has_local_probe=1
@@ -258,7 +258,7 @@ bt_port_in_use() {
     fi
     if command -v netstat >/dev/null 2>&1; then
         has_local_probe=1
-        netstat -an 2>/dev/null | awk '/LISTEN/ {print $4}' | grep -qE "(^|[:.])${port}$" && return 0
+        netstat -an 2>/dev/null | awk '/LISTEN/ {print $4}' | grep -E "(^|[:.])${port}$" >/dev/null && return 0
     fi
 
     if [[ "${has_local_probe}" == "1" ]]; then
@@ -647,12 +647,14 @@ bt_preload_compose_honeypot_source() {
     local resolved_honeypot_source
 
     if bt_env_snapshot_has_key "${preserved_env_keys}" "BT_HONEYPOT_SOURCE"; then
-        export BT_HONEYPOT_SOURCE="$(bt_normalize_honeypot_source "${BT_HONEYPOT_SOURCE}")"
+        BT_HONEYPOT_SOURCE="$(bt_normalize_honeypot_source "${BT_HONEYPOT_SOURCE}")" || return 1
+        export BT_HONEYPOT_SOURCE
         return 0
     fi
 
     if [[ -n "${BT_HONEYPOT_SOURCE:-}" ]]; then
-        export BT_HONEYPOT_SOURCE="$(bt_normalize_honeypot_source "${BT_HONEYPOT_SOURCE}")"
+        BT_HONEYPOT_SOURCE="$(bt_normalize_honeypot_source "${BT_HONEYPOT_SOURCE}")" || return 1
+        export BT_HONEYPOT_SOURCE
         return 0
     fi
 

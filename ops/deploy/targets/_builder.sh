@@ -74,7 +74,7 @@ target_append_unique_csv_item() {
 }
 
 target_append_unique_domain_csv_item() {
-    local -n items_ref="$1"
+    local -n domains_ref="$1"
     local candidate="${2:-}"
     local existing=""
 
@@ -82,13 +82,13 @@ target_append_unique_domain_csv_item() {
     [[ -n "${candidate}" ]] || return 0
     target_is_ip_literal "${candidate}" && return 0
 
-    for existing in "${items_ref[@]}"; do
+    for existing in "${domains_ref[@]}"; do
         if [[ "${existing}" == "${candidate}" ]]; then
             return 0
         fi
     done
 
-    items_ref+=("${candidate}")
+    domains_ref+=("${candidate}")
 }
 
 target_join_csv_items() {
@@ -126,7 +126,7 @@ target_join_space_items() {
 build_lab_deploy_server_names() {
     local -a items=()
     local lan_host=""
-    local extra=""
+    local -a extra=()
     local candidate=""
 
     target_append_unique_csv_item items "${DEPLOY_DOMAIN:-}"
@@ -147,7 +147,7 @@ build_lab_deploy_server_names() {
 build_lab_deploy_self_signed_alt_names() {
     local -a items=()
     local lan_host=""
-    local extra=""
+    local -a extra=()
     local candidate=""
 
     target_append_unique_csv_item items "${DEPLOY_DOMAIN:-}"
@@ -169,7 +169,7 @@ build_lab_deploy_self_signed_alt_names() {
 
 build_lab_deploy_cert_alt_names() {
     local -a items=()
-    local extra=""
+    local -a extra=()
     local candidate=""
 
     target_append_unique_domain_csv_item items "${DEPLOY_DOMAIN:-}"
@@ -198,6 +198,8 @@ sys.stdout.write(template.replace("{domain}", domain))
 PY
 }
 
+# Assignments are consumed by the caller sourcing this target.
+# shellcheck disable=SC2034
 build_reverse_proxy_tls_paths() {
     local tls_mode="$1"
     local cert_domain="$2"
@@ -227,12 +229,13 @@ build_reverse_proxy_tls_paths() {
     DEPLOY_NGINX_KEY_PATH="${TARGET_NGINX_KEY_PATH:-$(deploy_expand_path_template "${key_template}" "${cert_domain}")}"
 }
 
+# Assignments are consumed by the caller sourcing this target.
+# shellcheck disable=SC2034
 build_reverse_proxy_target() {
     deploy_require_value TARGET_HOST || return 1
     deploy_require_value TARGET_REMOTE_ROOT || return 1
     deploy_require_value TARGET_COMPOSE_PROJECT_NAME || return 1
 
-    # shellcheck disable=SC2034
     # These DEPLOY_* variables are emitted as the sourced target contract for ops/deploy/vps-deploy.sh.
     DEPLOY_PROFILE_NAME="${TARGET_PROFILE_NAME:-from-env}"
     DEPLOY_PROFILE_KIND="${TARGET_PROFILE_KIND:-reverse-proxy}"

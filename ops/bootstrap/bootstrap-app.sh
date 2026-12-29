@@ -173,7 +173,7 @@ verify_frontdoor_ports_available_for_app() {
         [[ -n "${port}" ]] || continue
         listeners="$(ss -ltnpH "( sport = :${port} )" 2>/dev/null || true)"
         [[ -z "${listeners}" ]] && continue
-        if printf '%s\n' "${listeners}" | grep -qv 'docker-proxy'; then
+        if grep -qv 'docker-proxy' <<< "${listeners}"; then
             return 1
         fi
     done < <(app_frontdoor_published_ports)
