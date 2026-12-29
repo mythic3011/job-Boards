@@ -1,0 +1,43 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.040
+The admin dashboard summarizes the sample job board.
+
+00:00:04.040 --> 00:00:07.760
+Review account roles and two-factor enrollment.
+
+00:00:07.760 --> 00:00:10.720
+Choose Lock user for the sample applicant.
+
+00:00:10.720 --> 00:00:13.680
+The account is locked. A sign-in is attempted in a separate session.
+
+00:00:13.680 --> 00:00:17.920
+The audit dashboard now shows one failed login.
+
+00:00:17.920 --> 00:00:21.480
+Failed Requests isolates the denial with status 422.
+
+00:00:21.480 --> 00:00:26.720
+Open the event details. The recorded reason is account_locked.
+
+00:00:26.720 --> 00:00:30.320
+Return to the directory and unlock the account.
+
+00:00:30.320 --> 00:00:33.200
+The applicant’s status returns to Active.
+
+00:00:33.200 --> 00:00:38.520
+Admin Actions records who unlocked the account and when.
+
+00:00:38.520 --> 00:00:43.120
+Grafana shows the same three events from this local session.
+
+00:00:43.120 --> 00:00:48.120
+The sign-in was denied two seconds after the lock. Access was restored 18 seconds later.
+
+00:00:48.120 --> 00:00:52.320
+Filter the audit stream to HTTP 422 to isolate the failed sign-in.
+
+00:00:52.320 --> 00:00:57.720
+The Loki log line confirms the same reason as Job Boards — account_locked.
