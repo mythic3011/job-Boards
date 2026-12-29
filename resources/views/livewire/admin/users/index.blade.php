@@ -472,35 +472,19 @@ new class extends Component
     </div>
 
     <!-- Delete Confirmation Modal -->
+    @if($confirmingUserDeletion)
     <div
-        x-data="{ show: @entangle('confirmingUserDeletion'), lastActiveEl: null }"
-        x-show="show"
-        x-cloak
-        style="display: none;"
+        wire:key="confirmingUserDeletion-dialog"
+        wire:keydown.escape.window="$set('confirmingUserDeletion', null)"
+        wire:click.self="$set('confirmingUserDeletion', null)"
         class="theme-overlay-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-        x-on:keydown.escape.window="show = null; lastActiveEl?.focus()"
-        x-transition:enter="transition ease-out duration-200"
-        x-transition:enter-start="opacity-0"
-        x-transition:enter-end="opacity-100"
-        x-transition:leave="transition ease-in duration-200"
-        x-transition:leave-start="opacity-100"
-        x-transition:leave-end="opacity-0"
     >
         <div 
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-user-title"
-            tabindex="-1"
-            x-ref="deleteUserDialog"
-            x-effect="show && $nextTick(() => $refs.deleteUserDialog?.focus())"
+            tabindex="-1" autofocus
             class="theme-modal-surface w-full max-w-lg rounded-xl"
-            x-transition:enter="transition ease-out duration-200"
-            x-transition:enter-start="opacity-0 scale-95"
-            x-transition:enter-end="opacity-100 scale-100"
-            x-transition:leave="transition ease-in duration-200"
-            x-transition:leave-start="opacity-100 scale-100"
-            x-transition:leave-end="opacity-0 scale-95"
-            @click.outside="show = null; lastActiveEl?.focus()"
         >
             <div class="space-y-4 px-6 py-6">
                 <div class="flex items-start gap-4">
@@ -538,42 +522,27 @@ new class extends Component
             </div>
     
             <div class="theme-table-head flex justify-end gap-x-4 border-t px-6 py-4 rounded-b-xl">
-                <x-ui.button variant="outline" type="button" x-on:click="show = null; lastActiveEl?.focus()">Cancel</x-ui.button>
+                <x-ui.button variant="outline" type="button" wire:click="$set('confirmingUserDeletion', null)">Cancel</x-ui.button>
                 <x-ui.button variant="danger" type="button" wire:click="deleteUser">Delete User</x-ui.button>
             </div>
         </div>
     </div>
+    @endif
 
     <!-- Reset Password URL Modal -->
+    @if($resetUrl)
     <div
-        x-data="{ show: @entangle('resetUrl'), lastActiveEl: null }"
-        x-show="show"
-        x-cloak
-        style="display: none;"
+        wire:key="resetUrl-dialog"
+        wire:keydown.escape.window="$set('resetUrl', null)"
+        wire:click.self="$set('resetUrl', null)"
         class="theme-overlay-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-        x-on:keydown.escape.window="$wire.set('resetUrl', null); lastActiveEl?.focus()"
-        x-transition:enter="transition ease-out duration-200"
-        x-transition:enter-start="opacity-0"
-        x-transition:enter-end="opacity-100"
-        x-transition:leave="transition ease-in duration-200"
-        x-transition:leave-start="opacity-100"
-        x-transition:leave-end="opacity-0"
     >
         <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="reset-url-title"
-            tabindex="-1"
-            x-ref="resetUrlDialog"
-            x-effect="show && $nextTick(() => $refs.resetUrlDialog?.focus())"
+            tabindex="-1" autofocus
             class="theme-modal-surface w-full max-w-lg rounded-xl"
-            x-transition:enter="transition ease-out duration-200"
-            x-transition:enter-start="opacity-0 scale-95"
-            x-transition:enter-end="opacity-100 scale-100"
-            x-transition:leave="transition ease-in duration-200"
-            x-transition:leave-start="opacity-100 scale-100"
-            x-transition:leave-end="opacity-0 scale-95"
-            @click.outside="$wire.set('resetUrl', null); lastActiveEl?.focus()"
         >
             <div class="px-6 py-6 space-y-4">
                 <div class="flex items-start gap-4">
@@ -618,8 +587,9 @@ new class extends Component
             </div>
 
             <div class="theme-table-head flex justify-end border-t px-6 py-4 rounded-b-xl">
-                <x-ui.button variant="outline" type="button" wire:click="$set('resetUrl', null)" x-on:click="lastActiveEl?.focus()">Close</x-ui.button>
+                <x-ui.button variant="outline" type="button" wire:click="$set('resetUrl', null)">Close</x-ui.button>
             </div>
         </div>
     </div>
+    @endif
 </div>
