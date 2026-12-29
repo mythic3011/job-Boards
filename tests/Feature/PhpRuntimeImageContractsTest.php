@@ -17,6 +17,20 @@ class PhpRuntimeImageContractsTest extends TestCase
         $this->repoRoot = dirname(__DIR__, 2);
     }
 
+    public function test_composer_and_image_target_the_same_php_minor(): void
+    {
+        $manifest = json_decode(file_get_contents($this->repoRoot.'/composer.json'), true, flags: JSON_THROW_ON_ERROR);
+        $lock = json_decode(file_get_contents($this->repoRoot.'/composer.lock'), true, flags: JSON_THROW_ON_ERROR);
+        $constraint = $manifest['require']['php'];
+
+        $this->assertSame(1, preg_match('/^~(\d+\.\d+)\.0$/D', $constraint, $version));
+        $this->assertSame($constraint, $lock['platform']['php']);
+        $image = file_get_contents($this->repoRoot.'/docker/Dockerfile.sail');
+        $this->assertIsString($image);
+        $this->assertStringContainsString('php'.$version[1].'-cli', $image);
+        $this->assertStringContainsString('php'.$version[1].'-fpm', $image);
+    }
+
     public function test_shared_php_runtime_image_refreshes_packages_before_installing_php(): void
     {
         $dockerfileContents = file_get_contents($this->repoRoot.'/docker/Dockerfile.sail');
